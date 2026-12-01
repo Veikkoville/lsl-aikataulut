@@ -6,6 +6,8 @@ import worker, { runPushCheck, runReminderCheck, alertAffects, lineTokensFromTex
   buildAdminA11y, buildTrackEvent, searchSignal, buildStatsSql, isAnalyticsClient, quotaGate, RATE_MAX,
   adminScopeAllows, resolveAdminLogin, accessScope } from "./worker.js";
 import { readFileSync } from "node:fs";
+import { buildPrevFailedSql, buildFailedTop } from "./worker.js";
+import { ADMIN_HTML } from "./admin-page.js";
 
 let fail = 0;
 const check = (cond, msg) => { console.log((cond ? "OK   " : "FAIL ") + msg); if (!cond) fail++; };
@@ -553,6 +555,16 @@ check(statsNoAuth.status === 403, "stats: ilman istuntoa → 403");
   check(batch === null, "quotaGate: linjan julisteajo (304 kutsua) EI osu purskerajaan");
   check(quotaGate(req({ "CF-Connecting-IP": "203.0.113.8" }), "https://demo.reittari.fi") === null,
     "quotaGate: purske ei estä muita IP-osoitteita");
+}
+
+// --- Tuloksettomat haut: top 20, vertailu edelliseen jaksoon, CSV-nappi ---
+{
+  const cur = Array.from({ length: 25 }, (_, i) => ({ value: "haku" + i, n: 100 - i }));
+  const top = buildFailedTop(cur, [{ value: "haku0", n: 40 }, { value: "muu", n: 9 }]);
+  check(top.length === 20 && top[0].prev === 40 && top[1].prev === 0 && top[19].value === "haku19", "failedTop: 20 yleisintä, prev yhdistetty arvolla");
+  const sql = buildPrevFailedSql("la'hti", "ds", 30);
+  check(sql.includes("INTERVAL '60' DAY") && sql.includes("INTERVAL '30' DAY") && sql.includes("blob1 = 'search_fail'") && sql.includes("blob3 = 'lahti'"), "failedTop: edellisen jakson SQL (30-60 vrk, siivottu kaupunki)");
+  check(ADMIN_HTML.includes("id='failTop'") && ADMIN_HTML.includes("id='failCsvBtn'") && ADMIN_HTML.includes("tuloksettomat-haut.csv"), "admin: tuloksettomien hakujen top-lista ja CSV-nappi sivulla");
 }
 
 console.log(fail ? `\n${fail} TARKISTUS EPÄONNISTUI` : "\nKAIKKI TARKISTUKSET OK");
