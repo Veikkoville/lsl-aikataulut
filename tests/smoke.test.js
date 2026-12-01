@@ -5580,7 +5580,8 @@ async function a11yPerus(page) {
   const ik = await page.evaluate(async () => {
     const area = new Set((await loadRoutes()).map(r => r.shortName).filter(Boolean));
     const rows = [...document.querySelectorAll("#deskStopList button[data-s]")].map(b => {
-      const m = b.querySelector(".muted")?.textContent || "";
+      // 1.12.2026: pelkän päätepysäkin rivillä on vihje "Päätepysäkki, ei lähtöjä." (.desk-term) eikä linjoja; se ei ole linjalista.
+      const m = b.querySelector(".muted:not(.desk-term)")?.textContent || "";
       return m.replace(/^[^:]*:\s*/, "").split(",").map(s => s.trim()).filter(Boolean);
     });
     return { areaScoped: !!CONFIG.areaScoped, pysakit: rows.length, linjallisia: rows.filter(r => r.length).length,
