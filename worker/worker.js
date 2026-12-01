@@ -1232,6 +1232,23 @@ export function buildStatsSql(city, dataset, days) {
     GROUP BY type, value ORDER BY n DESC LIMIT 500`;
 }
 
+// Tuloksettomat haut edelliseltä jaksolta (d..2d vuorokautta sitten), vertailua varten.
+export function buildPrevFailedSql(city, dataset, days) {
+  const c = String(city || "lahti").toLowerCase().replace(/[^a-z0-9]/g, "") || "lahti";
+  const d = Math.min(90, Math.max(1, parseInt(days, 10) || 30));
+  return `SELECT blob2 AS value, sum(_sample_interval) AS n
+    FROM ${dataset}
+    WHERE timestamp > NOW() - INTERVAL '${2 * d}' DAY AND timestamp <= NOW() - INTERVAL '${d}' DAY
+      AND blob3 = '${c}' AND blob1 = 'search_fail'
+    GROUP BY value ORDER BY n DESC LIMIT 500`;
+}
+
+// Top-lista: nykyisen jakson 20 yleisintä tuloksetonta hakua ja sama arvo edelliseltä jaksolta (prev).
+export function buildFailedTop(current, prevRows, limit = 20) {
+  const prev = new Map((prevRows || []).map(x => [x.value, Number(x.n) || 0]));
+  return current.slice(0, limit).map(x => ({ value: x.value, n: x.n, prev: prev.get(x.value) || 0 }));
+}
+
 async function aeQuery(env, sql) {
   if (!env.CF_ACCOUNT_ID || !env.CF_API_TOKEN) return { error: "unconfigured" };
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/analytics_engine/sql`, {
@@ -1296,13 +1313,17 @@ async function handleAdminStats(request, env, url) {
   const lines = byType("line");
   const stops = byType("stop");
   await resolveAnalyticsNames(env, cityToFeed(city), lines, stops);  // id → ystävällinen nimi
+  // Vertailujakso: virhe ei kaada tilastoja (prev jää 0 ja prevOk false).
+  const rp = await aeQuery(env, buildPrevFailedSql(city, dataset, days)).catch(() => ({ error: "x" }));
+  const failedSearches = buildFailedTop(byType("search_fail"), rp.error ? [] : rp.rows.map(x => ({ value: x.value, n: num(x.n) })));
   return adminJson({
     days: Math.min(90, Math.max(1, parseInt(days, 10) || 30)),
+    prevOk: !rp.error,
     totalViews: views.reduce((s, x) => s + x.n, 0),
     views,
     lines,
     stops,
-    failedSearches: byType("search_fail"),
+    failedSearches,
   }, 200);
 }
 

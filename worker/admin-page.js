@@ -1051,8 +1051,30 @@ async function loadStats(){
     + statList("Suosituimmat sivut", d.views, r=>PAGE_LABELS[r.value]||r.value)
     + statList("Katsotuimmat linjat", d.lines, r=>"Linja "+(r.name||r.value))
     + statList("Katsotuimmat pysäkit", d.stops, r=>r.name||r.value)
-    + statList("Epäonnistuneet haut", d.failedSearches)
-    + "</div>";
+    + "</div>"
+    + failedSearchesHtml(d.failedSearches, d.prevOk, d.days || 30);
+  const csvBtn = $("failCsvBtn");
+  if (csvBtn) csvBtn.addEventListener("click", () => downloadFailedCsv(d.failedSearches || []));
+}
+// Tuloksettomat haut: 20 yleisintä, vertailu edelliseen jaksoon ja CSV. Arvot ovat searchSignal-säännön läpäisseitä.
+function failedSearchesHtml(rows, prevOk, days){
+  const head = "<h3 style='margin:1.2em 0 .4em'>Tuloksettomat haut, " + esc(String(days)) + " vrk</h3>";
+  if (!rows || !rows.length) return head + "<p class='empty' id='failTop'>Ei tuloksettomia hakuja.</p>";
+  const body = rows.map(r => {
+    const n = Number(r.n) || 0, p = Number(r.prev) || 0;
+    const diff = prevOk ? (n - p > 0 ? "+" : "") + (n - p) : "-";
+    return "<tr><td>" + esc(r.value) + "</td><td class='n'>" + esc(fmtNum(n)) + "</td><td class='n'>" + (prevOk ? esc(fmtNum(p)) : "-") + "</td><td class='n'>" + esc(diff) + "</td></tr>";
+  }).join("");
+  return head + "<table class='ftable' id='failTop'><thead><tr><th scope='col'>Haku</th><th scope='col'>Nyt</th><th scope='col'>Edellinen jakso</th><th scope='col'>Muutos</th></tr></thead><tbody>" + body + "</tbody></table>"
+    + "<p><button type='button' class='btn' id='failCsvBtn'>Lataa CSV</button></p>";
+}
+function downloadFailedCsv(rows){
+  // Lainaus ja kaavamerkkien neutralointi laskentataulukkoa varten.
+  const q = v => { let s = String(v == null ? "" : v); if (/^[=+\\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const lines = ["haku,nyt,edellinen_jakso"].concat(rows.map(r => [q(r.value), Number(r.n) || 0, Number(r.prev) || 0].join(",")));
+  const url = URL.createObjectURL(new Blob([lines.join("\\n") + "\\n"], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = "tuloksettomat-haut.csv";
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 
 init();

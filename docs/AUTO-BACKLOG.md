@@ -271,7 +271,7 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       ja jälkeen; prod-smoke vihreä · tarkistus 2027-01-11 (pisteet ja mittari: CoS 7.11., tarkennettu 26.11.)
       Oikea data: oikeilla nimillä (Lahti "Matkakeskus" ja kaksikielisen kaupungin ruotsinkielinen nimi) jokainen kenttä
       valitsee näppäimistöllä saman pysäkin tai paikan (gtfsId tai koordinaatit) kuin ennen muutosta.
-- [ ] worker/admin-page.js: suunnittelijan näkymä tuloksettomiin hakuihin. Tarkista ensin, mitä tilastonäkymä jo näyttää
+- [x] (PR, 2026-12-01) worker/admin-page.js: suunnittelijan näkymä tuloksettomiin hakuihin. Tarkista ensin, mitä tilastonäkymä jo näyttää
       (`admin/api/stats`, `failedSearches`, admin-page.js rivi noin 1036). Lisää tai täydennä: 30 päivän 20 yleisintä
       tuloksetonta hakua määrineen, vertailu edelliseen 30 päivään ja CSV-vienti. Vain `searchSignal`-säännön läpäisseet
       arvot (tietosuojarivi tämän listan alussa ensin). Todennus: worker/*.test.js:ään rivi, joka tarkistaa näkymän HTML:n
