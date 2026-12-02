@@ -763,8 +763,35 @@ async function a11yPerus(page) {
   (/^Matkakeskus/.test(ent1.v) && ent1.a === "toInput" && !ent1.msg && /^Mukkulankatu 2/.test(ent2.v) && ent2.n > 0 && !ent2.msg)
     ? ok(`reittihaku (erä C): Enter valitsee ehdotuksen (${ent1.v} -> ${ent2.v.split(",")[0]}) ja käynnistää haun`)
     : fail("reittihaku (erä C): Enter-valinta: " + JSON.stringify({ ent1, ent2 }));
+  // Ehdotuslistojen combobox (vaihe 2): reittihaun Mistä- ja Minne-kentät ovat ARIA-comboboxeja, lista on listbox,
+  // nuoli alas siirtää aktiivista vaihtoehtoa fokuksen pysyessä kentässä.
+  const cb2Roles = await page.evaluate(() => ["fromInput", "toInput"].map(id => {
+    const i = document.getElementById(id); const l = i && document.getElementById(i.getAttribute("aria-controls") || "");
+    return !!i && i.getAttribute("role") === "combobox" && !!l && l.getAttribute("role") === "listbox";
+  }));
+  cb2Roles.every(Boolean)
+    ? ok("reittihaku: Mistä ja Minne ovat combobox + listbox")
+    : fail("reittihaku: combobox-roolit puuttuvat: " + JSON.stringify(cb2Roles));
+  await page.evaluate(() => { planState.from = null; const f = document.getElementById("fromInput"); f.value = ""; f.focus(); });
+  await page.keyboard.type("Kauppatori", { delay: 25 });
+  const cb2Opts = await page.waitForFunction(() => document.querySelectorAll("#fromList [role=option]").length >= 2, { timeout: 15000 })
+    .then(() => true).catch(() => false);
+  if (!cb2Opts) fail("reittihaku: combobox ei näyttänyt vähintään kahta ehdotusta");
+  else {
+    await page.keyboard.press("ArrowDown");
+    const cb2Nav = await page.evaluate(() => {
+      const f = document.getElementById("fromInput");
+      const opts = [...document.querySelectorAll("#fromList [role=option]")];
+      const act = document.getElementById(f.getAttribute("aria-activedescendant") || "");
+      return { focusInInput: document.activeElement === f, expanded: f.getAttribute("aria-expanded"),
+        activeIdx: opts.indexOf(act), selected: opts.filter(o => o.getAttribute("aria-selected") === "true").length };
+    });
+    (cb2Nav.focusInInput && cb2Nav.expanded === "true" && cb2Nav.activeIdx === 1 && cb2Nav.selected === 1)
+      ? ok("reittihaku: combobox, nuoli alas siirtää aktiivista vaihtoehtoa fokus kentässä")
+      : fail("reittihaku: combobox-nuolinäppäin: " + JSON.stringify(cb2Nav));
+  }
   // C4: sairaalalyhenne ja sana keskussairaala osuvat sairaalaan, taivutettu muoto perusmuodolla (Turku).
-  const hosp = await page.evaluate(async () => {
+  const hosp =await page.evaluate(async () => {
     const top = async q => ((await searchPlaces(q))[0] || {}).name || "";
     return { phks: await top("PHKS"), kesk: await top("keskussairaala") };
   });
