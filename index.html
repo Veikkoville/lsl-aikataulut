@@ -5164,9 +5164,11 @@ const CONFIGS = {
     areaScoped: true,
     rail: "IKO", // Inkoon asema, Hanko-rata (HL-juna Helsinki-Hanko)
     centerStopNames: ["Inkoo"],
-    // Palvelutiskin oletus: Inkoo (MATKA:358159), 137 m kunnantalolta. Joukkoliikenteen omaa pistettä ei ole.
+    // Palvelutiskin oletus: Inkoo, 137 m kunnantalolta. Joukkoliikenteen omaa pistettä ei ole.
     // Lähde: asiakaspalvelupisteiden selvitys 4.10.2026 (cc-raportit, luku 3) ja Villen päätökset 4.10.2026.
-    deskHomeStop: { id: "MATKA:358159", name: "Inkoo" },
+    // Tunnus vaihtui 1.12.2026 (datavahti): MATKA-syöte siirtyi numerotunnuksista (MATKA:358159) muotoon MATKA:FSR:Quay:<n>.
+    // Sama paikka (60.042697, 24.006211) ja samat linjat; datavahti hälyttää, jos tunnus vaihtuu taas.
+    deskHomeStop: { id: "MATKA:FSR:Quay:22917", name: "Inkoo" },
     // Palvelutiskin pikakohteet (erä B 4.10.2026): asemat rata.digitraffic.fi:n asemametatiedoista, sairaalat ja torit
     // Digitransitin geokooderista (luettu 4.10.2026). Nimi näkyy napissa ja reittihaun määränpäänä.
     deskQuick: [{ k: "station", lat: 60.0615, lon: 23.93583 }],

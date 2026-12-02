@@ -375,13 +375,40 @@ async function areaStops(key, cfg, feed, router) {
 // Pysäkit, jotka olivat edellisessä raportissa (lähtöjä) mutta eivät ole nyt: pysäkin ainoa linja tai linjaversio
 // lakkasi, jolloin rivi katoaisi raportista ilman mainintaa vaikka katoksessa on yhä juliste. Edellisen raportin
 // `poistuneet`-rivit säilyvät 28 vrk (kunnes palaavat riveihin). ajettu = ISO-aikaleima.
+// Syötteen tunnusvaihdos ei ole poistuma: kun kadonneen tunnuksen tilalle tulee uusi tunnus samalla nimellä,
+// koodilla ja linjoilla, pysäkki on sama (MATKA 1.12.2026: MATKA:358159 -> MATKA:FSR:Quay:22917, koko Inkoo;
+// CAR_FERRIES 22.11.2026). Jokainen uusi tunnus kuittaa yhden kadonneen, joten parin toisen puolen
+// oikea poistuma näkyy yhä, jos sen tilalle ei tullut uutta tunnusta.
+// Koko syötteen tunnusvaihdos ei myöskään ole poistuma, vaikka nimet muuttuisivat samalla (MATKA ja CAR_FERRIES
+// 1.12.2026 -> FSR:Quay, ja osa nimistä menetti suuntakirjaimen: "Bergkulla I" -> "Bergkulla", 130/154 ei pariutunut
+// nimellä): jos yli puolet edellisen raportin tunnuksista katoaa kerralla ja tilalle tulee vähintään 80 % yhtä
+// monta uutta, tämän ajon uusia poistumia ei kirjata. Aiemmat poistuneet säilyvät 28 vrk kuten ennenkin.
 const POISTUNUT_SAILYY_MS = 28 * 86400000;
+const pysakkiAvain = r => `${r.name}|${r.code || ""}|${[...(r.lines || [])].sort().join(",")}`;
+function massaTunnusvaihdos(prev, rows) {
+  const vanhat = (prev && prev.pysakit) || [];
+  if (vanhat.length < 10) return null;
+  const nyt = new Set((rows || []).map(r => r.id)), ennen = new Set(vanhat.map(r => r.id));
+  const kadonneet = vanhat.filter(r => !nyt.has(r.id)).length;
+  const uudet = (rows || []).filter(r => !ennen.has(r.id)).length;
+  return kadonneet > vanhat.length / 2 && uudet >= kadonneet * 0.8 ? { kadonneet, uudet, vanhat: vanhat.length } : null;
+}
 function poistuneetPysakit(prev, rows, ajettu) {
   if (!prev) return [];
   const nyt = new Set((rows || []).map(r => r.id));
+  const ennen = new Set((prev.pysakit || []).map(r => r.id));
+  const massa = !!massaTunnusvaihdos(prev, rows);
+  const uudet = new Map();
+  for (const r of rows || []) if (!ennen.has(r.id)) uudet.set(pysakkiAvain(r), (uudet.get(pysakkiAvain(r)) || 0) + 1);
+  const tunnusVaihtui = r => {
+    const k = pysakkiAvain(r), n = uudet.get(k) || 0;
+    if (!n) return false;
+    uudet.set(k, n - 1);
+    return true;
+  };
   const out = new Map();
   for (const r of prev.pysakit || [])
-    if (!nyt.has(r.id)) out.set(r.id, { id: r.id, name: r.name, code: r.code || "", lines: r.lines || [], poistui: ajettu });
+    if (!massa && !nyt.has(r.id) && !tunnusVaihtui(r)) out.set(r.id, { id: r.id, name: r.name, code: r.code || "", lines: r.lines || [], poistui: ajettu });
   const raja = new Date(ajettu).getTime() - POISTUNUT_SAILYY_MS;
   for (const r of prev.poistuneet || []) {
     const t = new Date(r.poistui).getTime();
@@ -488,6 +515,8 @@ async function runCity(key, cfg, feedsByRouter) {
   const hashes = {};
   for (const id of ids) if (baseSig.get(id)) hashes[id] = baseSig.get(id).hash;
   const ajettu = new Date().toISOString();
+  const vaihdos = massaTunnusvaihdos(prev, rows);
+  if (vaihdos) console.log(`WARN [${key}] syötteen tunnusvaihdos: ${vaihdos.kadonneet}/${vaihdos.vanhat} edellisen ajon tunnusta katosi ja ${vaihdos.uudet} uutta tuli; uusia poistuneita ei kirjata`);
   const poistuneet = poistuneetPysakit(prev, rows, ajettu);
   const report = {
     city: key, ajettu, edellinen: prev?.ajettu || null, pyhasaanto: 1,
@@ -511,7 +540,7 @@ async function runCity(key, cfg, feedsByRouter) {
 }
 
 module.exports = { classifyNear, firstChangeDay, addDays, pointInRing, inMunicipality, areaSelection, extractConfigs,
-  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit };
+  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit, massaTunnusvaihdos };
 
 if (require.main === module) (async () => {
   const configs = extractConfigs();
