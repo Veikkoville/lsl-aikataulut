@@ -2,7 +2,7 @@
 // aluerajatun kaupungin (areaScoped) pysäkkijoukko.
 // Ajo: node tests/muutosvahti-luokittelu.test.js   (osa npm testiä)
 const { classifyNear, firstChangeDay, addDays, areaSelection, inMunicipality, extractConfigs,
-  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit } = require("./muutosvahti.js");
+  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit, massaTunnusvaihdos } = require("./muutosvahti.js");
 
 let ok = 0, fail = 0;
 function tarkista(nimi, saatu, odotettu) {
@@ -157,7 +157,7 @@ tarkista("Inkoon CONFIG: areaScoped, rect ja polygon",
   [!!inkoo?.areaScoped, !!inkoo?.area?.rect, (inkoo?.area?.polygon || []).length > 100], [true, true, true]);
 const r = inkoo.area.rect;
 const suorakaiteessa = (lat, lon) => lat >= r.minLat && lat <= r.maxLat && lon >= r.minLon && lon <= r.maxLon;
-tarkista("Inkoo: pysäkki Inkoo (MATKA:358159) on kunnassa", inMunicipality(60.042697, 24.006211, inkoo.area), true);
+tarkista("Inkoo: pysäkki Inkoo (MATKA:FSR:Quay:22917) on kunnassa", inMunicipality(60.042697, 24.006211, inkoo.area), true);
 tarkista("Inkoo: Siuntio matkahuolto on suorakaiteessa mutta ei kunnassa",
   [suorakaiteessa(60.1385451, 24.2252726), inMunicipality(60.1385451, 24.2252726, inkoo.area)], [true, false]);
 tarkista("Inkoo: Kamppi (Helsinki) ei ole kunnassa", inMunicipality(60.1690, 24.9316, inkoo.area), false);
@@ -179,6 +179,31 @@ tarkista("Poistuneet: 27 vrk sitten poistunut säilyy alkuperäisellä päiväll
   [["C", "2026-10-26T06:00:00.000Z"]]);
 tarkista("Poistuneet: edellinen raportti puuttuu -> tyhjä lista", poistuneetPysakit(null, [rivi("A", "Alku")], AJO), []);
 tarkista("Poistuneet: vanha raportti ilman poistuneet-kenttää ei kaada", poistuneetPysakit({ pysakit: [rivi("A", "Alku")] }, [], AJO).length, 1);
+// Syötteen tunnusvaihdos (MATKA 1.12.2026): sama nimi, koodi ja linjat uudella tunnuksella ei ole poistuma.
+tarkista("Poistuneet: tunnusvaihdos (MATKA:358159 -> MATKA:FSR:Quay:22917) -> ei listalla",
+  poistuneetPysakit({ pysakit: [rivi("MATKA:358159", "Inkoo"), rivi("MATKA:1", "Alku")] },
+    [rivi("MATKA:FSR:Quay:22917", "Inkoo"), rivi("MATKA:FSR:Quay:1", "Alku")], AJO), []);
+tarkista("Poistuneet: parin toinen puoli poistuu ilman uutta tunnusta -> listalla",
+  poistuneetPysakit({ pysakit: [rivi("P1", "Apteekki"), rivi("P2", "Apteekki")] }, [rivi("P1", "Apteekki")], AJO).map(r => r.id), ["P2"]);
+tarkista("Poistuneet: kaksi vanhaa, yksi uusi samalla avaimella -> toinen listalla",
+  poistuneetPysakit({ pysakit: [rivi("P1", "Apteekki"), rivi("P2", "Apteekki")] }, [rivi("Q1", "Apteekki")], AJO).length, 1);
+tarkista("Poistuneet: uusi tunnus eri linjoilla ei kuittaa poistumaa",
+  poistuneetPysakit({ pysakit: [rivi("B", "Beeta")] }, [{ ...rivi("B2", "Beeta"), lines: ["5"] }], AJO).map(r => r.id), ["B"]);
+
+// Koko syötteen tunnusvaihdos, jossa nimetkin muuttuivat (MATKA 1.12.2026: "Bergkulla I" -> "Bergkulla"): ei poistumia.
+const vanhat12 = Array.from({ length: 12 }, (_, i) => rivi("MATKA:" + (100 + i), "Pysäkki " + i + " I"));
+const uudet12 = Array.from({ length: 12 }, (_, i) => rivi("MATKA:FSR:Quay:" + (200 + i), "Pysäkki " + i));
+tarkista("Tunnusvaihdos: 12/12 vaihtui nimineen -> tunnistetaan",
+  massaTunnusvaihdos({ pysakit: vanhat12 }, uudet12), { kadonneet: 12, uudet: 12, vanhat: 12 });
+tarkista("Tunnusvaihdos: uusia poistuneita ei kirjata, aiempi poistunut säilyy",
+  poistuneetPysakit({ pysakit: vanhat12, poistuneet: [{ ...rivi("X", "Xeta"), poistui: "2026-11-15T06:00:00.000Z" }] }, uudet12, AJO).map(r => r.id), ["X"]);
+tarkista("Tunnusvaihdos: 10/12 katosi ilman uusia (syöte vajaa) -> kaikki 10 poistuneina",
+  poistuneetPysakit({ pysakit: vanhat12 }, vanhat12.slice(0, 2), AJO).length, 10);
+tarkista("Tunnusvaihdos: 5/12 katosi ja 5 uutta (alle puolet) -> ei massavaihdos, 5 poistuneina",
+  [massaTunnusvaihdos({ pysakit: vanhat12 }, [...vanhat12.slice(0, 7), ...uudet12.slice(0, 5)]),
+   poistuneetPysakit({ pysakit: vanhat12 }, [...vanhat12.slice(0, 7), ...uudet12.slice(0, 5)], AJO).length], [null, 5]);
+tarkista("Tunnusvaihdos: alle 10 pysäkin raportti -> ei massavaihdosta",
+  massaTunnusvaihdos({ pysakit: vanhat12.slice(0, 9) }, uudet12.slice(0, 9)), null);
 
 console.log(`\nmuutosvahdin luokittelu: ${ok} OK, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
