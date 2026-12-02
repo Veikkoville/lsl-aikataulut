@@ -5736,7 +5736,11 @@ async function a11yPerus(page) {
 
   // Rajapintavirhe selkokielisenä: GraphQL-kyselyihin vastataan 503 (yksi uusinta 2 s viiveellä),
   // jonka jälkeen näkyy "Yritä uudelleen" ilman teknisiä merkkijonoja; kun vastaus palautuu, painike toipuu.
-  const errPage = await browser.newPage();
+  // Oma selainkonteksti (tyhjä localStorage): offline-välimuisti (cachedGql) näyttää 503:n aikana viimeksi nähdyn
+  // pysäkin eikä virhettä, jos jokin aiempi vaihe kävi samalla pysäkillä. CI 2.12.2026: kolme ajoa neljästä kaatui
+  // tähän (kertakoe: välimuistilla ei painiketta 25 s:ssa, tyhjällä selaimella painike 2 s:ssa).
+  const errCtx = await browser.createBrowserContext();
+  const errPage = await errCtx.newPage();
   await errPage.setRequestInterception(true);
   let gqlDown = true;
   errPage.on("request", req => {
@@ -5754,14 +5758,19 @@ async function a11yPerus(page) {
     ? ok("rajapintavirhe: 503 -> selkokielinen virhe ja Yritä uudelleen, ei HTTP/Failed-tekstiä")
     : fail("rajapintavirhe: 503-näkymä: " + (errRetry ? errTxt.slice(0, 120) : "ei .err-retry-painiketta"));
   gqlDown = false;
-  if (errRetry) await errRetry.click();
   // Uusinnan jälkeen pysäkkinäkymä, ei mikään virhenäkymä (esim. "Pysäkkiä ei löytynyt" kelpaisi muuten toipumiseksi).
-  await errPage.waitForFunction(() => document.querySelector("#app .crumb") && !document.querySelector("#app .error, #app .err-retry"), { timeout: 20000 })
-    .then(() => ok("rajapintavirhe: Yritä uudelleen piirtää pysäkkinäkymän uudelleen"))
-    .catch(() => fail("rajapintavirhe: pysäkkinäkymä ei palautunut uusinnan jälkeen"));
+  // Ilman painiketta uusintaa ei kokeiltu: ruudulla jo oleva pysäkkinäkymä ei saa kuitata tätä onnistuneeksi.
+  if (!errRetry) fail("rajapintavirhe: Yritä uudelleen -uusintaa ei voitu kokeilla (ei painiketta)");
+  else {
+    await errRetry.click();
+    await errPage.waitForFunction(() => document.querySelector("#app .crumb") && !document.querySelector("#app .error, #app .err-retry"), { timeout: 20000 })
+      .then(() => ok("rajapintavirhe: Yritä uudelleen piirtää pysäkkinäkymän uudelleen"))
+      .catch(() => fail("rajapintavirhe: pysäkkinäkymä ei palautunut uusinnan jälkeen"));
+  }
   // Kuuntelija pois ennen sulkemista: sieppauksen poisto kesken pyyntöjen kaataa req.continue()-kutsun.
   errPage.removeAllListeners("request");
   await errPage.close();
+  await errCtx.close();
 
   // Perutut vuorot: pysäkkisivun ja monitorin lähtökyselyt pyytävät realtimeState-kentän; CANCELED-lähtö
   // näytetään yliviivattuna ja sanalla (sr-teksti), muut rivit ennallaan. Vastaus rakennetaan vakioaineistona.
