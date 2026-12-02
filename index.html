@@ -22577,9 +22577,9 @@ async function viewPlan(parts) {
   // Erä C (C4): Enter valitsee ehdotuslistan ensimmäisen. Mistä-kentästä siirrytään Minne-kenttään, ja kun
   // molemmat ovat valittuina, haku käynnistyy (virallisen oppaan näppäinpolku: "matkak" Enter, "phks" Enter).
   bindPlaceInput(fromInput, document.getElementById("fromList"), p => { planState.from = p; updateSaveBtn(); },
-    { selected: () => planState.from, onEnter: () => { if (planState.to) search(false, "submit"); else toInput.focus(); } });
+    { selected: () => planState.from, combobox: true, onEnter: () => { if (planState.to) search(false, "submit"); else toInput.focus(); } });
   bindPlaceInput(toInput, document.getElementById("toList"), p => { planState.to = p; updateSaveBtn(); },
-    { selected: () => planState.to, onEnter: () => { if (planState.from) search(false, "submit"); else fromInput.focus(); } });
+    { selected: () => planState.to, combobox: true, onEnter: () => { if (planState.from) search(false, "submit"); else fromInput.focus(); } });
 
   // Erä C (C2): mobiilissa hakulomake tiivistyy haun jälkeen yhdeksi riviksi, jotta ensimmäinen bussivaihtoehto
   // näkyy ensimmäisellä ruudulla (ennen 1 605 px:n kohdalla, virallisessa 395 px). Muokkaa avaa lomakkeen.

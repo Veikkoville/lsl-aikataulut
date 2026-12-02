@@ -264,13 +264,19 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       ehdotuksia näkyy, nuolinäppäimet ja Enter valitsevat ehdotuksen. (P5, lähde: auditointi)
       Pisteet: arvo 3/3 · kiire 1/3 · työ L · myynti 1/3 · uutuus 0/2 = 6
       Mittari: combobox- ja listbox-roolit ja näppäinpolku vihreänä smokessa CI:ssä · tarkistus 2026-12-07 (pisteet ja mittari: CoS 7.11.) (PR, 2026-11-24)
-- [ ] index.html: ehdotuslistojen combobox, vaihe 2: reittihaun lähtö- ja määränpääkenttä ja pysäkkihaut samaan apufunktioon.
-      Aloita vasta, kun vaihe 1 on tuotannossa.
+- [x] index.html: ehdotuslistojen combobox, vaihe 2: reittihaun lähtö- ja määränpääkenttä ja pysäkkihaut samaan apufunktioon.
+      Aloita vasta, kun vaihe 1 on tuotannossa. (PR, 2026-12-02; vain reittihaun kentät `#fromInput` ja `#toInput`,
+      pysäkkihaut jäävät vaiheeseen 3 alla)
       Pisteet: arvo 3/3 · kiire 1/3 · työ L · myynti 1/3 · uutuus 0/2 = 6
       Mittari: tuloksettomien hakujen osuus (search_fail suhteessa hakuihin, admin-tilasto) ei kasva 30 päivää ennen
       ja jälkeen; prod-smoke vihreä · tarkistus 2027-01-11 (pisteet ja mittari: CoS 7.11., tarkennettu 26.11.)
       Oikea data: oikeilla nimillä (Lahti "Matkakeskus" ja kaksikielisen kaupungin ruotsinkielinen nimi) jokainen kenttä
       valitsee näppäimistöllä saman pysäkin tai paikan (gtfsId tai koordinaatit) kuin ennen muutosta.
+- [ ] index.html: ehdotuslistojen combobox, vaihe 3: loput hakukentät (tulostekeskuksen `posterStopQ`, `rpStopQ`, `nearQ`
+      ja tiskin A->B `bindDeskPlace`) ARIA-comboboxeiksi. Nämä käyttävät omaa ehdotuskoodia, joten selvitä ensin,
+      voiko ne siirtää `bindPlaceInput`iin. Todennus: smoke, kuten etusivun combobox-tarkistus. (vaihe 2, 2026-12-02)
+      Pisteet: arvo 3/3 · kiire 1/3 · työ M · myynti 1/3 · uutuus 0/2 = 7
+      Mittari: combobox- ja listbox-roolit jokaisessa hakukentässä vihreänä smokessa CI:ssä · tarkistus 2027-01-11
 - [x] (PR, 2026-12-01) worker/admin-page.js: suunnittelijan näkymä tuloksettomiin hakuihin. Tarkista ensin, mitä tilastonäkymä jo näyttää
       (`admin/api/stats`, `failedSearches`, admin-page.js rivi noin 1036). Lisää tai täydennä: 30 päivän 20 yleisintä
       tuloksetonta hakua määrineen, vertailu edelliseen 30 päivään ja CSV-vienti. Vain `searchSignal`-säännön läpäisseet
