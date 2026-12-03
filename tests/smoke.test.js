@@ -3559,6 +3559,23 @@ async function a11yPerus(page) {
       : fail(`monitori ?eink=1: odotettu tila puuttuu (ilman parametria pois ${einkOff}, ${JSON.stringify(einkInfo)})`);
     await page.goto(BASE + "/" + monitorHref, { waitUntil: "networkidle2" });
     await expect("#mRows tr", "monitori: lähtötaulu latautuu uudelleen ilman eink-parametria");
+    // Häiriöbanneri: testikoukku window.__hairioTesti syöttää pysäkkiä koskevan häiriön ja pysäkkiä koskemattoman
+    // häiriön; refreshNow täyttää bannerin. Vain pysäkin häiriö näkyy; tyhjällä listalla banneria ei ole. Rakenne, ei teksti.
+    const monStopId = decodeURIComponent(stopHref.replace("#/pysakki/", "").split("?")[0]);
+    await page.evaluate(id => {
+      window.__hairioTesti = [
+        { alertHeaderText: "A", alertEffect: "NO_SERVICE", alertSeverityLevel: "SEVERE", stop: { gtfsId: id } },
+        { alertHeaderText: "B", alertEffect: "NO_SERVICE", alertSeverityLevel: "SEVERE", stop: { gtfsId: "X:ei-tama" } },
+      ];
+      return refreshNow();
+    }, monStopId);
+    const hairioOn = await page.$$eval("#mAlerts [data-m-alert]", els => els.map(e => e.textContent.trim()));
+    await page.evaluate(() => { window.__hairioTesti = []; return refreshNow(); });
+    const hairioOff = await page.$$eval("#mAlerts [data-m-alert]", els => els.length);
+    await page.evaluate(() => { delete window.__hairioTesti; });
+    (hairioOn.length === 1 && hairioOn[0].endsWith("A") && hairioOff === 0)
+      ? ok("monitori: häiriöbanneri näyttää pysäkkiä koskevan häiriön, ei muuta; tyhjällä listalla ei banneria")
+      : fail(`monitori: häiriöbanneri väärin (päällä ${JSON.stringify(hairioOn)}, tyhjänä ${hairioOff})`);
     // Yhteyskatko: taulu ei saa väittää "päivittyy reaaliajassa" vanhalla datalla, vaan
     // näyttää ei yhteyttä -tilan ja säilyttää viimeksi ladatut lähdöt (ei tyhjää, ei valehtele).
     const rowsBefore = await page.$$eval("#mRows tr", trs => trs.length).catch(() => 0);

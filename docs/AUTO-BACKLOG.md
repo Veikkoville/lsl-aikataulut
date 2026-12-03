@@ -326,6 +326,15 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       (tuotekehityksen kärki 2026-11-05, teema 9: näytöt, lähde: HILMA-signaali infonäytöistä)
       Pisteet: arvo 2/3 · kiire 1/3 · työ S · myynti 2/3 · uutuus 2/2 = 8
       Mittari: smoke-tarkistus (?eink=1: luokka, ei animaatioita, kello HH:MM) vihreä CI:ssä · tarkistus 2026-12-10 (PR, 2026-11-05; kärkivuoro, vaihe 1)
+- [x] index.html: monitori valmiiksi infonäytölle, vaihe 2: häiriöbanneri. Monitorinäkymä näyttää pysäkkiä tai sen
+      lähtölinjoja koskevat aktiiviset häiriöt (enintään 2) bannerina taulun alla, samalla kohdistuksella kuin tiski
+      (`deskMatchAlerts`); päivittyy 30 s välein. Todennus: smoke (testikoukku `window.__hairioTesti`: pysäkin häiriö näkyy,
+      muu ei, tyhjällä listalla ei banneria). (kärkivuoro, monitoririvin kohta 3; agentin ehdotus 2026-12-03, lähde: teema 9 ja
+      HILMA-signaali infonäytöistä)
+      Pisteet: arvo 2/3 · kiire 1/3 · työ S · myynti 2/3 · uutuus 2/2 = 9
+      Mittari: monitorin avaukset (view-tapahtuma monitori, admin-tilasto) ja prod-smoke monitori vihreä viikkoajossa
+      · tarkistus 2027-01-11
+      Oikea data: Lahden kahdella pysäkillä (Kansanopisto E 103614, Männiköntie L 88988) banneri vastaa feedin häiriöitä. (PR, 2026-12-03; kärkivuoro, vaihe 1)
 - [ ] index.html: kuntalaisen etusivu aloittaa vastauksesta. Mobiilissa (360 px) pysäkkihaku ja lähimmät lähdöt
       ensimmäiseen ruutuun (nyt 980 ja 907 px), A->B toiseksi; yläpalkki enintään 12 % ruudun korkeudesta (nyt 20 %):
       kieli, tekstikoko ja kontrasti yhden valikkonapin taakse, yksinäinen "Etusivu"-välilehti pois kuntalaistilassa.
