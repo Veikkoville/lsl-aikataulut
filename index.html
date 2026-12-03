@@ -1208,6 +1208,7 @@
   /* Lomakooste (lomaNoticeHtml): etusivun ja monitorin rivi koulujen loma-jaksosta. */
   .loma-notice { display: block; margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 8px; font-weight: 600; color: inherit; border: 1px solid currentColor; }
   .m-loma .loma-notice { margin: 0.5rem 0 0; }
+  .m-alert { margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-radius: 8px; border: 2px solid currentColor; font-size: 1.1em; }
   /* Voimassaolorivi (stopValidityHtml): tuleva muutos keltaisella pohjalla mustana, jotta se erottuu
      otsikkopalkista myös mustavalkotulosteessa; "voimassa toistaiseksi" tavallisena rivinä. */
   .poster-valid, .poster-loma { font-weight: 700; margin: 0.3rem 0 0; }
@@ -15391,6 +15392,11 @@ async function requestWakeLock() {
   } catch (e) { /* ei tuettu tai estetty → ohitetaan */ }
 }
 
+// Monitorin häiriöbanneri: enintään 2 häiriötä, vain otsikko; ei linkkejä (kioski).
+function monitorAlertsHtml(alerts) {
+  return (alerts || []).slice(0, 2).map(a => `<div class="m-alert sev-${esc(a.alertSeverityLevel)}" data-m-alert>${icon("warning")} <strong>${esc(a.alertHeaderText || t("alertDefault"))}</strong></div>`).join("");
+}
+
 async function viewMonitor(stopId) {
   const nav = navSeq;
   if (!PROXY_URL && !apiKey) { redirectHash("#/asetukset"); return; }
@@ -15403,13 +15409,34 @@ async function viewMonitor(stopId) {
            name@L code
            stoptimesWithoutPatterns(numberOfDepartures: 20, omitNonPickups: true) {
              scheduledDeparture realtimeDeparture realtime realtimeState serviceDay headsign@L
-             trip { route { shortName color textColor } ${TRIP_ENDS_FIELDS} }
+             trip { route { gtfsId shortName color textColor } ${TRIP_ENDS_FIELDS} }
            }
          }
        }`, { id: stopId });
     if (!data.stop) throw new Error(t("errStopNotFound") + stopId);
     cleanStopDepartures(data.stop, stopId);
     return { stop: data.stop, cachedAt };
+  };
+  // Häiriöbanneri: pysäkkiä tai sen lähtölinjoja koskevat aktiiviset häiriöt (sama kohdistus kuin tiskillä,
+  // deskMatchAlerts), enintään 2 riviä. window.__hairioTesti ([alert]) ohittaa haun (smoke-koukku).
+  // Kioski on auki viikkoja: haku ohi istuntovälimuistin (force) enintään 60 s välein kuten tiskillä, muuten
+  // loadAllAlerts palauttaisi ensimmäisen haun tuloksen niin kauan kuin sivu on auki.
+  let alertsFetchedAt = 0;
+  const fillMonitorAlerts = async stop => {
+    const el = document.getElementById("mAlerts");
+    if (!el) return;
+    try {
+      const force = Date.now() - alertsFetchedAt >= 60000;
+      if (force) alertsFetchedAt = Date.now();
+      const raw = Array.isArray(window.__hairioTesti) ? window.__hairioTesti : await loadAllAlerts(force);
+      const sts = stop.stoptimesWithoutPatterns || [];
+      const m = deskMatchAlerts(raw, {
+        stopIds: new Set([stopId]), stopNames: [stop.name],
+        routeIds: new Set(sts.map(s => s.trip?.route?.gtfsId).filter(Boolean)),
+        shortNames: new Set(sts.map(s => s.trip?.route?.shortName).filter(Boolean)),
+      });
+      el.innerHTML = monitorAlertsHtml([...m.stop, ...m.line]);
+    } catch (e) { /* häiriöhaun virhe ei saa tyhjentää taulua eikä näyttää virhettä kioskissa */ }
   };
   // Kioskinäyttö on ilman valvojaa: jos verkko katkeaa, taulu EI saa jäädä väittämään
   // "päivittyy reaaliajassa" vanhalla datalla (lähtöjen minuuttilaskuri jäätyisi hetkeen
@@ -15454,6 +15481,7 @@ async function viewMonitor(stopId) {
         <thead><tr><th>${t("thLine")}</th><th>${t("thDest")}</th><th class="m-when">${t("thDeparts")}</th></tr></thead>
         <tbody id="mRows">${rowsHtml(stop)}</tbody>
       </table>
+      <div id="mAlerts" class="m-alerts"></div>
       <div id="mLoma" class="m-loma"></div>
       <div class="m-foot">
         <a href="#/pysakki/${encodeURIComponent(stopId)}" class="m-exit">✕ ${t("monitorExit")}</a>
@@ -15470,6 +15498,7 @@ async function viewMonitor(stopId) {
     }
   };
   tickClock();
+  fillMonitorAlerts(stop);
   fillLomaNotice(document.getElementById("mLoma"), stopId);
   fillPyhaNotice(document.getElementById("mLoma"), stopId);
   monitorTimer = setInterval(tickClock, 1000);
@@ -15482,6 +15511,7 @@ async function viewMonitor(stopId) {
       if (tbody) tbody.innerHTML = rowsHtml(fresh.stop);
       const live = document.getElementById("mLive");
       if (live) live.innerHTML = liveStatusHtml(fresh.cachedAt);
+      await fillMonitorAlerts(fresh.stop);
       // Infonäyttö voi olla auki viikkoja: lomarivi päivittyy päivän vaihtuessa (muuten välimuistista).
       fillLomaNotice(document.getElementById("mLoma"), stopId);
       fillPyhaNotice(document.getElementById("mLoma"), stopId);

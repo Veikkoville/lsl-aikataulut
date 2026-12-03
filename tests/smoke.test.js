@@ -3559,6 +3559,38 @@ async function a11yPerus(page) {
       : fail(`monitori ?eink=1: odotettu tila puuttuu (ilman parametria pois ${einkOff}, ${JSON.stringify(einkInfo)})`);
     await page.goto(BASE + "/" + monitorHref, { waitUntil: "networkidle2" });
     await expect("#mRows tr", "monitori: lähtötaulu latautuu uudelleen ilman eink-parametria");
+    // Häiriöbanneri: testikoukku window.__hairioTesti syöttää pysäkkiä koskevan häiriön ja pysäkkiä koskemattoman
+    // häiriön; refreshNow täyttää bannerin. Vain pysäkin häiriö näkyy; tyhjällä listalla banneria ei ole. Rakenne, ei teksti.
+    const monStopId = decodeURIComponent(stopHref.replace("#/pysakki/", "").split("?")[0]);
+    await page.evaluate(id => {
+      window.__hairioTesti = [
+        { alertHeaderText: "A", alertEffect: "NO_SERVICE", alertSeverityLevel: "SEVERE", stop: { gtfsId: id } },
+        { alertHeaderText: "B", alertEffect: "NO_SERVICE", alertSeverityLevel: "SEVERE", stop: { gtfsId: "X:ei-tama" } },
+      ];
+      return refreshNow();
+    }, monStopId);
+    const hairioOn = await page.$$eval("#mAlerts [data-m-alert]", els => els.map(e => e.textContent.trim()));
+    await page.evaluate(() => { window.__hairioTesti = []; return refreshNow(); });
+    const hairioOff = await page.$$eval("#mAlerts [data-m-alert]", els => els.length);
+    await page.evaluate(() => { delete window.__hairioTesti; });
+    (hairioOn.length === 1 && hairioOn[0].endsWith("A") && hairioOff === 0)
+      ? ok("monitori: häiriöbanneri näyttää pysäkkiä koskevan häiriön, ei muuta; tyhjällä listalla ei banneria")
+      : fail(`monitori: häiriöbanneri väärin (päällä ${JSON.stringify(hairioOn)}, tyhjänä ${hairioOff})`);
+    // Kioski on auki viikkoja: päivitys hakee häiriöt ohi istuntovälimuistin (force) enintään 60 s välein. Vakoilija
+    // korvaa haun; ensin alle 60 s edellisestä (ei pakotusta), sitten kello 61 s eteenpäin (pakotettu haku).
+    const hairioHaut = await page.evaluate(async () => {
+      const orig = window.loadAllAlerts, realNow = Date.now, calls = [];
+      window.loadAllAlerts = f => { calls.push(f === true); return Promise.resolve([]); };
+      try {
+        await refreshNow();
+        Date.now = () => realNow() + 61000;
+        await refreshNow();
+      } finally { window.loadAllAlerts = orig; Date.now = realNow; }
+      return calls;
+    });
+    JSON.stringify(hairioHaut) === "[false,true]"
+      ? ok("monitori: häiriöbanneri hakee häiriöt uudelleen ohi välimuistin 60 s välein")
+      : fail(`monitori: häiriöbannerin haku ei päivity (force-kutsut ${JSON.stringify(hairioHaut)}, odotettu [false,true])`);
     // Yhteyskatko: taulu ei saa väittää "päivittyy reaaliajassa" vanhalla datalla, vaan
     // näyttää ei yhteyttä -tilan ja säilyttää viimeksi ladatut lähdöt (ei tyhjää, ei valehtele).
     const rowsBefore = await page.$$eval("#mRows tr", trs => trs.length).catch(() => 0);
