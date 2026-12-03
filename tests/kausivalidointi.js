@@ -18,7 +18,8 @@
 //     osuttava ≥ 2 pysäkkiin joilla on linjoja (FAIL jos 0, WARN jos 1). Lisätty
 //     14.8.2026 kun #/laiturit laajeni Lahdesta 11 kaupunkiin.
 //  5) Hinnaston tarkistuspäivä (CONFIG.fares.checked, hinnastoTulos): WARN yli 180 vrk
-//     ja vuodenvaihteessa tarkistamattomana, FAIL yli 365 vrk. Ei verkkokutsuja.
+//     ja vuodenvaihteessa tarkistamattomana, FAIL yli 365 vrk. Ei verkkokutsuja. Tuleva
+//     hinnasto (fares.next) katsotaan tuotteen faresInEffect-funktiolla ajopäivän mukaan.
 //
 // Kiintiökuri (opit 10.–11.8.): kyselyt ovat kevyitä GraphQL-kutsuja (ei
 // sivulatauksia), kaupunkien välissä tauko, ja ajastus eri päivälle/ajalle kuin
@@ -37,12 +38,29 @@ const REPORT_PATH = process.env.REPORT_PATH || path.join(__dirname, "..", "kausi
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // --- CONFIGS luetaan index.html:stä (sama totuus kuin tuotteessa, ei kopiota) ---
+const readIndex = () => fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 function extractConfigs() {
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = readIndex();
   const start = html.indexOf("const CONFIGS = {");
   if (start < 0) throw new Error("CONFIGS-lohkoa ei löytynyt index.html:stä");
   const open = html.indexOf("{", start);
-  // Sulkulaskuri joka ohittaa merkkijonot, template-literaalit ja kommentit.
+  const src = html.slice(open, blockEnd(html, open, "CONFIGS") + 1);
+  const configs = new Function("return (" + src + ")")();
+  const keys = Object.keys(configs);
+  if (keys.length < 10 || !configs.lahti) throw new Error("CONFIGS-poiminta epäilyttävä: " + keys.length + " avainta");
+  return configs;
+}
+// Tuotteen oma faresInEffect (tuleva hinnasto fares.next, Kuopio 4.1.2027) index.html:stä: vahti ja testi
+// katsovat samaa päivän hinnastoa kuin sivu.
+function extractFaresInEffect() {
+  const html = readIndex();
+  const start = html.indexOf("function faresInEffect(");
+  if (start < 0) throw new Error("faresInEffect-funktiota ei löytynyt index.html:stä");
+  const src = html.slice(start, blockEnd(html, html.indexOf("{", start), "faresInEffect") + 1);
+  return new Function("return (" + src + ")")();
+}
+// Sulkulaskuri joka ohittaa merkkijonot, template-literaalit ja kommentit. Palauttaa sulkevan }:n indeksin.
+function blockEnd(html, open, nimi) {
   let depth = 0, i = open, mode = null;
   for (; i < html.length; i++) {
     const c = html[i], n = html[i + 1];
@@ -59,12 +77,8 @@ function extractConfigs() {
     if (c === "{") depth++;
     if (c === "}") { depth--; if (depth === 0) break; }
   }
-  if (depth !== 0) throw new Error("CONFIGS-lohkon sulut eivät täsmää");
-  const src = html.slice(open, i + 1);
-  const configs = new Function("return (" + src + ")")();
-  const keys = Object.keys(configs);
-  if (keys.length < 10 || !configs.lahti) throw new Error("CONFIGS-poiminta epäilyttävä: " + keys.length + " avainta");
-  return configs;
+  if (depth !== 0) throw new Error(nimi + "-lohkon sulut eivät täsmää");
+  return i;
 }
 
 // --- GraphQL proxyn läpi (sama reitti kuin tuotteessa) ---
@@ -155,7 +169,9 @@ function pulssiTulos(n7, n14, f35, f42) {
 // Hinnaston tarkistuspäivä (CONFIG.fares.checked, käsin kirjattu; muodot "4.10.2026" ja "2026-09-23").
 // Ei verkkokutsuja. Päätös: ei jäsenny -> WARN; yli 365 vrk -> FAIL; yli 180 vrk -> WARN; tarkistettu ennen
 // kuluvan vuoden 1.1. ja tänään on 1.1.-31.3. -> WARN (hintamuutokset tulevat usein vuodenvaihteessa); muuten PASS.
-function hinnastoTulos(checked, tanaan) {
+// voimaan ("YYYY-MM-DD", fares.next.from): vuodenvaihteen muutos on jo kirjattu tulevana hinnastona, joten
+// vuodenvaihde-WARN jää pois, kun se tulee voimaan kuluvana vuonna.
+function hinnastoTulos(checked, tanaan, voimaan) {
   const s = String(checked || "").trim();
   let m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/), y, mo, d;
   if (m) { d = +m[1]; mo = +m[2]; y = +m[3]; }
@@ -168,7 +184,9 @@ function hinnastoTulos(checked, tanaan) {
   const paivia = Math.floor((t - c) / 86400000);
   if (paivia > 365) return { level: "FAIL", paivia, syy: `hinnat tarkistettu ${s}, ${paivia} vrk sitten` };
   if (paivia > 180) return { level: "WARN", paivia, syy: `hinnat tarkistettu ${s}, ${paivia} vrk sitten` };
-  if (t.getUTCMonth() < 3 && c < new Date(Date.UTC(t.getUTCFullYear(), 0, 1)))
+  const vuosiAlku = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  const kirjattu = /^\d{4}-\d{2}-\d{2}$/.test(voimaan || "") && new Date(voimaan + "T00:00:00Z") >= vuosiAlku;
+  if (t.getUTCMonth() < 3 && c < vuosiAlku && !kirjattu)
     return { level: "WARN", paivia, syy: `vuodenvaihde: hinnat tarkistamatta (tarkistettu ${s})` };
   return { level: "PASS", paivia, syy: `hinnat tarkistettu ${s} (${paivia} vrk sitten)` };
 }
@@ -200,7 +218,10 @@ async function runCity(key, cfg, feedsByRouter, baseline, dNear, dFar) {
   const q = (query, variables) => gql(query, variables, router);
   // 5) hinnaston tarkistuspäivä (ei verkkokutsuja, ajetaan ennen feedihakuja)
   if (cfg.fares) {
-    const h = hinnastoTulos(cfg.fares.checked, new Date());
+    const nyt = new Date();
+    const ymd = `${nyt.getFullYear()}-${String(nyt.getMonth() + 1).padStart(2, "0")}-${String(nyt.getDate()).padStart(2, "0")}`;
+    const f = cfg.fares.next ? extractFaresInEffect()(cfg.fares, ymd) : cfg.fares;
+    const h = hinnastoTulos(f.checked, nyt, cfg.fares.next && cfg.fares.next.from);
     log(h.level, key, "hinnasto", h.syy);
   }
   const feed = feeds.find(f => cfg.feedMatch.test(f));
@@ -406,4 +427,4 @@ if (require.main === module) (async () => {
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error("kausivalidointi kaatui: " + e.message); process.exit(2); });
 
-module.exports = { classify, pulssiTulos, hinnastoTulos, extractConfigs, areaRouteIds, tripServiceId };   // extractConfigs: myös tests/datavahti.js
+module.exports = { classify, pulssiTulos, hinnastoTulos, extractConfigs, extractFaresInEffect, areaRouteIds, tripServiceId };   // extractConfigs: myös tests/datavahti.js
