@@ -3124,6 +3124,62 @@ const CONFIGS = {
         sourceLink: { fi: "Virallinen hinnasto (vilkku.kuopio.fi)", sv: "Officiell prislista (vilkku.kuopio.fi)",
           en: "Official price list (vilkku.kuopio.fi)" },
       },
+      // Hinnat 4.1.2027 alkaen (faresInEffect vaihtaa ne itse sinä päivänä). Lähde: Vilkun uutinen 2.12.2026
+      // https://vilkku.kuopio.fi/ajankohtaista/2026/vilkun-lippujen-hinnat-muuttuvat-412027, luettu 3.12.2026: taulukot
+      // "Mobiililippu ja lähimaksu", "Kertalippu käteisellä" ja "Waltti-arvolippu". Arvolipun aikuisen ja lapsen hinnat
+      // ovat samat kuin mobiililipussa, nuoriso ja opiskelija samat keskenään (reduced) kuten ennenkin.
+      next: {
+        from: "2027-01-04",
+        checked: "3.12.2026",
+        noticeBefore: {
+          fi: "Vilkun hinnat muuttuvat 4.1.2027, ja sivu vaihtuu silloin uusiin hintoihin.",
+          sv: "Vilkkus priser ändras 4.1.2027, och sidan visar då de nya priserna.",
+          en: "Vilkku fares change on 4.1.2027, and this page will then show the new fares." },
+        zones: [
+          { label: { fi: "Vyöhyke AB", sv: "Zon AB", en: "Zone AB" },
+            single: { cardApp: { adult: "2,95", child: "1,50", reduced: "2,05" }, contactless: "2,95",
+                      cash: { adult: "4,50", child: "2,50", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "Vyöhyke C", sv: "Zon C", en: "Zone C" },
+            single: { cardApp: { adult: "3,50", child: "1,75", reduced: "2,40" }, contactless: "3,50",
+                      cash: { adult: "5,50", child: "3,00", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "Vyöhyke D", sv: "Zon D", en: "Zone D" },
+            single: { cardApp: { adult: "4,20", child: "2,10", reduced: "2,95" }, contactless: "4,20",
+                      cash: { adult: "6,50", child: "3,50", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "Vyöhyke E tai F", sv: "Zon E eller F", en: "Zone E or F" },
+            single: { cardApp: { adult: "4,35", child: "2,15", reduced: "3,05" }, contactless: "4,35",
+                      cash: { adult: "7,00", child: "3,50", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "2 vyöhykettä", sv: "2 zoner", en: "2 zones" },
+            single: { cardApp: { adult: "4,90", child: "2,45", reduced: "3,45" }, contactless: "4,90",
+                      cash: { adult: "8,00", child: "4,00", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "3 vyöhykettä", sv: "3 zoner", en: "3 zones" },
+            single: { cardApp: { adult: "5,45", child: "2,75", reduced: "3,80" }, contactless: "5,45",
+                      cash: { adult: "8,50", child: "4,50", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "4 vyöhykettä", sv: "4 zoner", en: "4 zones" },
+            single: { cardApp: { adult: "6,10", child: "3,05", reduced: "4,20" }, contactless: "6,10",
+                      cash: { adult: "9,50", child: "5,00", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "5 vyöhykettä", sv: "5 zoner", en: "5 zones" },
+            single: { cardApp: { adult: "7,00", child: "3,50", reduced: "4,90" }, contactless: "7,00",
+                      cash: { adult: "12,00", child: "6,00", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "6 vyöhykettä", sv: "6 zoner", en: "6 zones" },
+            single: { cardApp: { adult: "9,10", child: "4,60", reduced: "6,40" }, contactless: "9,10",
+                      cash: { adult: "15,00", child: "7,50", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+        ],
+        i18n: {
+          sourceNote: {
+            fi: "Sivulla ovat kertalippujen hinnat (voimassa 4.1.2027 alkaen). Ne on koottu sivustolta vilkku.kuopio.fi ja tarkistettu {date}. Kausi- ja vuorokausiliput: katso virallinen hinnasto. Tämä on epävirallinen palvelu: varmista ajantasaiset hinnat ja ehdot virallisesta hinnastosta.",
+            sv: "Sidan visar priserna för engångsbiljetter (gäller från 4.1.2027). De är sammanställda från vilkku.kuopio.fi och kontrollerade {date}. Period- och dygnsbiljetter: se den officiella prislistan. Detta är en inofficiell tjänst: kontrollera aktuella priser och villkor i den officiella prislistan.",
+            en: "This page shows single-ticket prices (valid from 4.1.2027). They are compiled from vilkku.kuopio.fi and checked on {date}. Season and day tickets: see the official price list. This is an unofficial service: please confirm current prices and terms in the official price list." },
+        },
+      },
     },
     proxyUrl: "https://lsl-aikataulut-proxy.veikkoville.workers.dev/",
     area: {
@@ -5324,7 +5380,28 @@ const CONFIG = CONFIGS[cityKey] || CONFIGS.lahti;
 // ovat aina ensimmäisen vyöhykkeen arvot: niitä lukevat tiskin tiivis hintalohko ja
 // worker-yhteensopivuus. Johdetaan koodissa eikä kirjoiteta CONFIGiin käsin, jottei
 // samasta hinnasta synny kahta totuutta jotka pääsevät eriytymään.
+// Tuleva hinnasto (fares.next, ensimmäisenä Kuopio 4.1.2027) vaihdetaan ensin: hinnat muuttuvat
+// voimaantulopäivänä itsestään ilman julkaisua. Päivä on laitteen paikallinen päivä.
+const FARES_TODAY = (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
+// Puhdas: palauttaa päivänä ymd ("YYYY-MM-DD") voimassa olevan hinnaston. next.from alkaen nextin kentät
+// (zones, single, checked, url ym.) korvaavat nykyiset ja next.i18n:n avaimet nykyiset tekstit. Sitä ennen
+// next.noticeBefore lisätään lähdetekstin alkuun, jotta sivu kertoo tulevasta muutoksesta.
+function faresInEffect(f, ymd) {
+  const n = f && f.next;
+  if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(n.from || "")) return f;
+  const { next, ...base } = f;
+  if (ymd >= n.from) {
+    const { from, noticeBefore, i18n, ...fields } = n;
+    return { ...base, ...fields, i18n: { ...base.i18n, ...i18n } };
+  }
+  const note = base.i18n && base.i18n.sourceNote, pre = n.noticeBefore;
+  if (!note || !pre) return base;
+  const sourceNote = {};
+  for (const k of Object.keys(note)) sourceNote[k] = (pre[k] ?? pre.fi) + " " + note[k];
+  return { ...base, i18n: { ...base.i18n, sourceNote } };
+}
 for (const c of Object.values(CONFIGS)) {
+  if (c && c.fares && c.fares.next) c.fares = faresInEffect(c.fares, FARES_TODAY);
   const z = c && c.fares && Array.isArray(c.fares.zones) && c.fares.zones[0];
   if (z) Object.assign(c.fares, { single: z.single, season: z.season, day: z.day,
     capDay: z.capDay || "", capWeek: z.capWeek || "" });
