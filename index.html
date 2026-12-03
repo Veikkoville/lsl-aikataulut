@@ -15392,7 +15392,7 @@ async function requestWakeLock() {
   } catch (e) { /* ei tuettu tai estetty → ohitetaan */ }
 }
 
-// Monitorin häiriöbanneri: enintään 2 häiriötä, otsikko ja (jos mahtuu) kuvaus; ei linkkejä (kioski).
+// Monitorin häiriöbanneri: enintään 2 häiriötä, vain otsikko; ei linkkejä (kioski).
 function monitorAlertsHtml(alerts) {
   return (alerts || []).slice(0, 2).map(a => `<div class="m-alert sev-${esc(a.alertSeverityLevel)}" data-m-alert>${icon("warning")} <strong>${esc(a.alertHeaderText || t("alertDefault"))}</strong></div>`).join("");
 }
@@ -15419,11 +15419,16 @@ async function viewMonitor(stopId) {
   };
   // Häiriöbanneri: pysäkkiä tai sen lähtölinjoja koskevat aktiiviset häiriöt (sama kohdistus kuin tiskillä,
   // deskMatchAlerts), enintään 2 riviä. window.__hairioTesti ([alert]) ohittaa haun (smoke-koukku).
+  // Kioski on auki viikkoja: haku ohi istuntovälimuistin (force) enintään 60 s välein kuten tiskillä, muuten
+  // loadAllAlerts palauttaisi ensimmäisen haun tuloksen niin kauan kuin sivu on auki.
+  let alertsFetchedAt = 0;
   const fillMonitorAlerts = async stop => {
     const el = document.getElementById("mAlerts");
     if (!el) return;
     try {
-      const raw = Array.isArray(window.__hairioTesti) ? window.__hairioTesti : await loadAllAlerts();
+      const force = Date.now() - alertsFetchedAt >= 60000;
+      if (force) alertsFetchedAt = Date.now();
+      const raw = Array.isArray(window.__hairioTesti) ? window.__hairioTesti : await loadAllAlerts(force);
       const sts = stop.stoptimesWithoutPatterns || [];
       const m = deskMatchAlerts(raw, {
         stopIds: new Set([stopId]), stopNames: [stop.name],
