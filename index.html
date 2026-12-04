@@ -925,9 +925,9 @@
   /* Tyhjän päivän ohjaus: näytetään seuraavan liikennöintipäivän lähdöt, ei tyhjää */
   .redirect-note { display: flex; align-items: center; gap: 0.4rem; background: var(--chip);
     border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; margin: 0 0 0.6rem; }
-  /* Linjasivun häiriöt: auki ja korostettuna (ei pelkän ▶ takana) */
-  #routeAlerts .alert { border-color: var(--sev-warning); border-color: color-mix(in srgb, var(--sev-warning) 45%, var(--card)); margin-bottom: 0.5rem; }
-  #routeAlerts .alert.sev-SEVERE { border-color: var(--sev-severe); border-color: color-mix(in srgb, var(--sev-severe) 45%, var(--card)); }
+  /* Linja- ja pysäkkisivun häiriöt: auki ja korostettuna (ei pelkän ▶ takana) */
+  #routeAlerts .alert, #stopAlerts .alert { border-color: var(--sev-warning); border-color: color-mix(in srgb, var(--sev-warning) 45%, var(--card)); margin-bottom: 0.5rem; }
+  #routeAlerts .alert.sev-SEVERE, #stopAlerts .alert.sev-SEVERE { border-color: var(--sev-severe); border-color: color-mix(in srgb, var(--sev-severe) 45%, var(--card)); }
   /* Koko aikataulu pysäkeittäin -matriisi: pysäkit riveinä, vuorot sarakkeina.
      Ruudulla vieritettävä laatikko, tulostuksessa koko taulukko näkyviin. */
   .matrix-wrap { overflow: auto; max-height: 65vh; margin: 0.5rem 0; border: 1px solid var(--border); border-radius: 6px; }
@@ -15233,6 +15233,7 @@ async function viewStop(stopId, autoPrint) {
     <div class="card no-print">
       ${favButtonHtml(stopId)}<h2>${esc(stop.name)} <span class="muted">${esc(stop.code || "")}</span></h2>
       ${accNote}
+      <div id="stopAlerts" class="no-print"></div>
       <div id="stopNotice" class="stop-notice no-print"></div>
       ${stopRoutesHtml(stop)}
       <div id="staleNote">${cachedAt ? staleNoteHtml(cachedAt) : ""}</div>
@@ -15266,6 +15267,30 @@ async function viewStop(stopId, autoPrint) {
   // näytä tavalliselta arjelta pyhän tai koulujen loman alla. Täyttö ei estä sivun piirtoa eikä virhe näy.
   fillPyhaNotice(document.getElementById("stopNotice"));
   fillLomaNotice(document.getElementById("stopNotice"), stopId, true);
+  // Häiriöt (4.12.2026, Loukontie E): pysäkille kohdistettu tiedote näkyi monitorissa, tiskillä ja linjasivulla, mutta ei
+  // pysäkkisivulla. Sama kohdistus kuin monitorissa (deskMatchAlerts): pysäkin häiriöt auki, sen linjojen häiriöt otsikkona
+  // (kuvaus avautuu). Otsikko liikennöitsijän sanoin, ei omaa tulkintaa kuten "pysäkki ei käytössä". Ensimmäinen haku
+  // istunnon välimuistista, päivitys (refreshNow) ohi välimuistin enintään 5 min välein. Piirto vain kun sisältö muuttuu,
+  // jotta avattu tiedote ei sulkeudu 30 s päivityksessä. window.__hairioTesti ([alert]) ohittaa haun (smoke-koukku).
+  let stopAlertsAt = Date.now(), stopAlertsHtml = null;
+  const fillStopAlerts = async () => {
+    try {
+      const force = Date.now() - stopAlertsAt >= 300000;
+      if (force) stopAlertsAt = Date.now();
+      const raw = Array.isArray(window.__hairioTesti) ? window.__hairioTesti : await loadAllAlerts(force);
+      const el = document.getElementById("stopAlerts");
+      if (!el || navStale(nav)) return;
+      const routes = stop.routes || [];
+      const m = deskMatchAlerts(raw, {
+        stopIds: new Set([stopId]), stopNames: [stop.name],
+        routeIds: new Set(routes.map(r => r.gtfsId).filter(Boolean)),
+        shortNames: new Set(routes.map(r => r.shortName).filter(Boolean)),
+      });
+      const html = m.stop.map(a => alertHtml(a, true)).join("") + m.line.map(a => alertHtml(a, false)).join("");
+      if (html !== stopAlertsHtml) { el.innerHTML = html; stopAlertsHtml = html; }
+    } catch (e) { /* häiriöhaun virhe ei estä lähtölistaa eikä näytä virhettä */ }
+  };
+  fillStopAlerts();
 
   // Lähestyvä bussi -hälytys: kun pysäkin linjojen ajoneuvon seuraava pysäkki
   // (MQTT-topicin nextStop) on TÄMÄ pysäkki, bussi on lähestymässä (yhden pysäkin
@@ -15447,6 +15472,7 @@ async function viewStop(stopId, autoPrint) {
     } catch (err) {
       // verkkohikka: jätetään edelliset lähdöt näkyviin ja yritetään taas 30 s päästä
     }
+    await fillStopAlerts();   // lähtöhaun virhe ei estä häiriöiden päivitystä
   };
   refreshTimer = setInterval(refreshNow, 30000);
 }

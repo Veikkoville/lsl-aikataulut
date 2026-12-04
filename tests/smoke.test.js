@@ -3344,6 +3344,29 @@ async function a11yPerus(page) {
     } else {
       info("pysäkkisivu: vain yksi linja, suodatinta ei näytetä");
     }
+    // Häiriöt (4.12.2026): testikoukku syöttää pysäkkiä koskevan, pysäkin linjaa koskevan ja muuta pysäkkiä koskevan
+    // häiriön; refreshNow täyttää #stopAlerts-säiliön. Pysäkin häiriö näkyy auki, linjan häiriö otsikkona (kiinni), muu ei;
+    // tyhjällä listalla ei tiedotteita. Rakenne, ei teksti.
+    const sivuHairio = await page.evaluate(async id => {
+      const routeId = document.querySelector("#stopRoutes button[data-route]")?.dataset.route || null;
+      window.__hairioTesti = [
+        { alertHeaderText: "A", alertEffect: "NO_SERVICE", alertSeverityLevel: "SEVERE", stop: { gtfsId: id } },
+        { alertHeaderText: "B", alertEffect: "NO_SERVICE", alertSeverityLevel: "SEVERE", stop: { gtfsId: "X:ei-tama" } },
+        ...(routeId ? [{ alertHeaderText: "C", alertEffect: "DETOUR", alertSeverityLevel: "WARNING", route: { gtfsId: routeId } }] : []),
+      ];
+      await refreshNow();
+      const on = [...document.querySelectorAll("#stopAlerts details.alert")]
+        .map(d => ({ h: d.querySelector("summary").textContent.trim(), open: d.open }));
+      window.__hairioTesti = [];
+      await refreshNow();
+      const off = document.querySelectorAll("#stopAlerts details.alert").length;
+      delete window.__hairioTesti;
+      return { routeId, on, off };
+    }, decodeURIComponent(stopHref.replace("#/pysakki/", "").split("?")[0]));
+    const odotettu = [{ h: "A", open: true }, ...(sivuHairio.routeId ? [{ h: "C", open: false }] : [])];
+    (JSON.stringify(sivuHairio.on) === JSON.stringify(odotettu) && sivuHairio.off === 0)
+      ? ok(`pysäkkisivu: häiriöt näkyvät (pysäkin auki${sivuHairio.routeId ? ", linjan otsikkona" : ""}), muun pysäkin ei; tyhjällä listalla ei tiedotetta`)
+      : fail(`pysäkkisivu: häiriöt väärin (${JSON.stringify(sivuHairio)}, odotettu ${JSON.stringify(odotettu)})`);
     // Kapea näyttö (WCAG 1.4.10): 320 px + suurin tekstikoko, lähtötaulukko ei vieri vaakasuunnassa
     // ja rivi pinoutuu (kohde-solu omalla rivillään). Rakenne, ei tekstiä.
     await page.setViewport({ width: 320, height: 700 });
