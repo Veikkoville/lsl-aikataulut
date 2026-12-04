@@ -107,6 +107,32 @@ async function minuuttiLinjaus(page, rootSel, media) {
   return r;
 }
 
+// Combobox-tarkistus (ehdotuslistat vaihe 3): kentällä on rooli combobox ja lista on listbox, vaihtoehdot ovat
+// option-rooleissa, aktiivinen vaihtoehto on aria-activedescendant ja nuoli alas siirtää sitä fokuksen pysyessä
+// kentässä. Kutsutaan kun lista on jo täyttynyt. Rakenne, ei UI-teksti.
+async function comboCheck(page, label, inputSel, listSel) {
+  const before = await page.evaluate((i, l) => {
+    const f = document.querySelector(i), list = document.querySelector(l);
+    const opts = [...list.querySelectorAll('[role="option"]')];
+    const act = document.getElementById(f.getAttribute("aria-activedescendant") || "");
+    return { combo: f.getAttribute("role"), listbox: list.getAttribute("role"), expanded: f.getAttribute("aria-expanded"),
+      opts: opts.length, buttons: list.querySelectorAll("button.item").length, active: opts.indexOf(act) };
+  }, inputSel, listSel);
+  await page.focus(inputSel);
+  await page.keyboard.press("ArrowDown");
+  const after = await page.evaluate((i, l) => {
+    const f = document.querySelector(i), list = document.querySelector(l);
+    const opts = [...list.querySelectorAll('[role="option"]')];
+    return { focusInInput: document.activeElement === f, active: opts.indexOf(document.getElementById(f.getAttribute("aria-activedescendant") || "")),
+      selected: opts.filter(o => o.getAttribute("aria-selected") === "true").length };
+  }, inputSel, listSel);
+  (before.combo === "combobox" && before.listbox === "listbox" && before.expanded === "true" && before.opts >= 1
+    && before.opts === before.buttons && before.active === 0 && after.focusInInput && after.selected === 1
+    && (before.opts < 2 || after.active === 1))
+    ? ok(`${label}: combobox + listbox, nuoli alas siirtää aktiivista vaihtoehtoa`)
+    : fail(`${label}: combobox-tarkistus: ` + JSON.stringify({ before, after }));
+}
+
 // Saavutettavuuden perustarkistus (ilman axea): laskee nykyisen näkymän näkyvästä DOMista viisi
 // rikkoluokkaa ja palauttaa rikkojat selektoreineen. Rakenne, ei UI-teksti. Luokat: (1) lomakekenttä
 // ilman saavutettavaa nimeä, (2) painike tai linkki ilman tekstiä ja aria-nimeä, (3) img ilman
@@ -1085,6 +1111,9 @@ async function a11yPerus(page) {
   await page.click("#deskFrom");
   await page.type("#deskFrom", "Matkakeskus", { delay: 25 });
   if (await expect("#deskFromList button[data-i]", "palvelutiski: lähtö-ehdotus", 15000)) {
+    await comboCheck(page, "palvelutiski A->B", "#deskFrom", "#deskFromList");
+    await page.focus("#deskFrom");
+    await page.keyboard.press("ArrowUp");   // aktiivinen takaisin ensimmäiseen, jonka Enter valitsee
     await page.keyboard.press("Enter");
     await sleep(300);
     await page.type("#deskTo", "Mukkulankatu 2", { delay: 25 });
@@ -4801,6 +4830,7 @@ async function a11yPerus(page) {
     if (!await page.waitForSelector("#posterStopList button[data-s]", { timeout: 20000 }).then(() => true).catch(() => false)) {
       fail("tulosteet: pysäkin juliste, haku ei antanut pysäkkiehdotuksia");
     } else {
+      await comboCheck(page, "tulostekeskus: pysäkin juliste", "#posterStopQ", "#posterStopList");
       await page.$eval("#posterStopList button[data-s]", b => b.click());
       await page.$eval("#posterStopGo", b => b.click());
       const ps = await page.waitForFunction(() =>
