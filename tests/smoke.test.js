@@ -2167,6 +2167,42 @@ async function a11yPerus(page) {
     ? ok(`palvelutiski B3: häiriö pysäkkikortin yläosassa, linjan ${b3.route} häiriö linjamerkkinä ja linjakortin yläosassa (tiedote ei)`)
     : fail("palvelutiski B3: häiriöt korteissa: " + JSON.stringify(b3));
 
+  // Vuorotiedote tiskin lähtörivillä (4.12.2026): NO_SERVICE ensimmäisen rivin vuorolle merkitään riville (perutuksi, ellei
+  // rivi ole reaaliaikainen), eikä se toistu kortin yläosassa eikä linjamerkkinä. Tyhjällä listalla merkintä poistuu.
+  const tv = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const origAlerts = loadAllAlerts;
+    const st = history.state && history.state.desk && history.state.desk.stop;
+    const row0 = document.querySelector("#deskDeps tr[data-trip]:not([data-trip=''])");
+    const tid = row0 && row0.dataset.trip;
+    const short = row0 && row0.querySelector(".badge")?.textContent.trim();
+    const route = st && (st.routes || []).find(r => String(r.shortName) === short);
+    if (!tid || !route) return { ohita: true, tid, short };
+    const rt = !!row0.querySelector("td.rt");
+    const rowOf = () => document.querySelector(`#deskDeps tr[data-trip="${CSS.escape(tid)}"]`);
+    const box = () => document.getElementById("deskStopAlerts");
+    const tab = () => document.querySelector('.dcard-tab[data-dcard="stop"]').click();
+    loadAllAlerts = async () => [{ alertHeaderText: "TV1 vuoro peruttu ajoneuvorikon vuoksi", alertDescriptionText: "Seuraava lähtö kulkee.",
+      alertEffect: "NO_SERVICE", alertSeverityLevel: "WARNING", entities: [{ __typename: "Trip", gtfsId: tid, route: { gtfsId: route.gtfsId, shortName: route.shortName } }] }];
+    try {
+      tab();
+      for (let i = 0; i < 100 && !rowOf()?.querySelector("[data-trip-alert]"); i++) await wait(100);
+      await wait(300);
+      const r = rowOf();
+      const on = { m: r?.querySelector("[data-trip-alert]")?.dataset.tripAlert || null, txt: r?.querySelector(".dep-alert")?.textContent.trim() || "",
+        peruttu: !!r?.classList.contains("dep-cancel"), muut: document.querySelectorAll("#deskDeps [data-trip-alert]").length,
+        kortti: /TV1/.test(box()?.textContent || ""), linjamerkki: !!box()?.querySelector(".desk-alert-lines") };
+      loadAllAlerts = async () => [];
+      tab();
+      for (let i = 0; i < 100 && document.querySelector("#deskDeps [data-trip-alert]"); i++) await wait(100);
+      return { rt, on, off: document.querySelectorAll("#deskDeps [data-trip-alert]").length };
+    } finally { loadAllAlerts = origAlerts; }
+  });
+  if (tv.ohita) info("palvelutiski: vuorotiedotteen rivikoe ohitettu (ei vuoroa tai linjaa): " + JSON.stringify(tv));
+  else (tv.on.m === "cancel" && /TV1/.test(tv.on.txt) && tv.on.peruttu === !tv.rt && tv.on.muut === 1 && !tv.on.kortti && !tv.on.linjamerkki && tv.off === 0)
+    ? ok(`palvelutiski: vuorotiedote lähtörivillä (${tv.rt ? "reaaliaikainen rivi ei perutuksi" : "peruttu"}), ei kortin yläosassa eikä linjamerkkinä; tyhjällä listalla ei merkintää`)
+    : fail("palvelutiski: vuorotiedote lähtörivillä: " + JSON.stringify(tv));
+
   // B4: kotipysäkki id:llä. Hämeenlinnan linja-autoaseman paikallispysäkit A-E ovat kahden emoaseman alla, ja nimihaku
   // osuisi kaukoliikenteen tulolaituriin (Hameenlinna:300360). Kaikilla kaupungeilla on id tai nimi.
   const b4 = await page.evaluate(async () => {
@@ -3367,6 +3403,61 @@ async function a11yPerus(page) {
     (JSON.stringify(sivuHairio.on) === JSON.stringify(odotettu) && sivuHairio.off === 0)
       ? ok(`pysäkkisivu: häiriöt näkyvät (pysäkin auki${sivuHairio.routeId ? ", linjan otsikkona" : ""}), muun pysäkin ei; tyhjällä listalla ei tiedotetta`)
       : fail(`pysäkkisivu: häiriöt väärin (${JSON.stringify(sivuHairio)}, odotettu ${JSON.stringify(odotettu)})`);
+    // Vuorotiedotteet lähtöriveillä (4.12.2026): rivin 2 vuoroon NO_SERVICE (Trip), rivin 3 vuoroon tällä pysäkillä DETOUR
+    // (StopOnTrip), rivin 3 vuoroon muulla pysäkillä NO_SERVICE ja rivin 1 vuoroon tiedote, jonka voimassaolo päättyi ennen
+    // lähtöä. Odotus: rivi 2 merkitty peruttu-tiedotteeksi (rivi perutuksi vain, jos sillä ei ole reaaliaikaa), rivi 3 varoitus,
+    // rivi 1 ei mitään, banneri ei toista riveille päätyneitä; tyhjällä listalla ei merkintöjä. Rakenne, ei teksti.
+    const vuoroHairio = await page.evaluate(async id => {
+      const rows = [...document.querySelectorAll("#depRows tr[data-trip]")].filter(r => r.dataset.trip);
+      if (rows.length < 3) return { skip: rows.length };
+      const [t0, t1, t2] = rows.slice(0, 3).map(r => r.dataset.trip);
+      const rt1 = !!rows[1].querySelector("td.rt");
+      const nyt = Math.floor(Date.now() / 1000);
+      const v = (h, eff, entities, loppu) => ({ alertHeaderText: h, alertEffect: eff, alertSeverityLevel: "WARNING",
+        effectiveStartDate: nyt - 3600, effectiveEndDate: loppu || nyt + 2 * 86400, entities });
+      window.__hairioTesti = [
+        v("V1", "NO_SERVICE", [{ __typename: "Trip", gtfsId: t1 }]),
+        v("V2", "DETOUR", [{ __typename: "StopOnTrip", stop: { gtfsId: id }, trip: { gtfsId: t2 } }]),
+        v("V3", "NO_SERVICE", [{ __typename: "StopOnTrip", stop: { gtfsId: "X:muu" }, trip: { gtfsId: t2 } }]),
+        v("V4", "NO_SERVICE", [{ __typename: "Trip", gtfsId: t0 }], nyt - 60),
+      ];
+      await refreshNow();
+      const lue = () => [...document.querySelectorAll("#depRows tr[data-trip]")].slice(0, 3).map(r => {
+        const m = r.querySelector("[data-trip-alert]");
+        return { m: m ? m.dataset.tripAlert + ":" + m.textContent.trim() : null, peruttu: r.classList.contains("dep-cancel") };
+      });
+      const on = lue();
+      const banneri = document.querySelectorAll("#stopAlerts details.alert").length;
+      window.__hairioTesti = [];
+      await refreshNow();
+      const off = document.querySelectorAll("#depRows [data-trip-alert]").length;
+      delete window.__hairioTesti;
+      return { rt1, on, banneri, off };
+    }, decodeURIComponent(stopHref.replace("#/pysakki/", "").split("?")[0]));
+    if (vuoroHairio.skip != null) info(`pysäkkisivu: vuorotiedotteet ohitettu, lähtörivejä vain ${vuoroHairio.skip}`);
+    else {
+      const vo = vuoroHairio.on;
+      (vo[0].m === null && !vo[0].peruttu && vo[1].m === "cancel:V1" && vo[1].peruttu === !vuoroHairio.rt1
+        && vo[2].m === "warn:V2" && !vo[2].peruttu && vuoroHairio.banneri === 0 && vuoroHairio.off === 0)
+        ? ok(`pysäkkisivu: vuorotiedotteet riveillä (peruttu${vuoroHairio.rt1 ? ", reaaliaikainen rivi ei perutuksi" : ""}, varoitus, voimassaolo ja pysäkki rajaavat), banneri ei toista`)
+        : fail(`pysäkkisivu: vuorotiedotteet väärin ${JSON.stringify(vuoroHairio)}`);
+    }
+    // Linjasivun kohdistus (alertMatchesRoute): vuorotiedote kuuluu vuoron linjalle; pysäkin kautta osuu vain pysäkkikohde (Stop),
+    // ei toisen linjan vuoron tai linjan tiedote samalla pysäkillä (StopOnTrip, StopOnRoute).
+    const lk = await page.evaluate(() => {
+      const S = new Set(["X:yhteinen"]);
+      const h = { alertHeaderText: "Testitiedote", alertDescriptionText: "" };
+      return [
+        alertMatchesRoute({ ...h, entities: [{ __typename: "Trip", gtfsId: "X:v1", route: { gtfsId: "X:R1" } }] }, "X:R1", "1", new Set()),
+        alertMatchesRoute({ ...h, entities: [{ __typename: "StopOnTrip", stop: { gtfsId: "X:yhteinen" }, trip: { gtfsId: "X:v8", route: { gtfsId: "X:R8" } } }] }, "X:R3", "3", S),
+        alertMatchesRoute({ ...h, entities: [{ __typename: "StopOnRoute", stop: { gtfsId: "X:yhteinen" }, route: { gtfsId: "X:R8" } }] }, "X:R3", "3", S),
+        alertMatchesRoute({ ...h, entities: [{ __typename: "StopOnTrip", stop: { gtfsId: "X:muu" }, trip: { gtfsId: "X:v3", route: { gtfsId: "X:R3" } } }] }, "X:R3", "3", S),
+        alertMatchesRoute({ ...h, entities: [{ __typename: "Stop", gtfsId: "X:yhteinen" }] }, "X:R3", "3", S),
+      ];
+    });
+    (lk.join() === "true,false,false,true,true")
+      ? ok("linjasivu: vuorotiedote vuoron linjalle, pysäkin kautta vain pysäkkikohde (ei toisen linjan vuoroa tai linjaa)")
+      : fail("linjasivu: tiedotteen kohdistus " + JSON.stringify(lk));
     // Kapea näyttö (WCAG 1.4.10): 320 px + suurin tekstikoko, lähtötaulukko ei vieri vaakasuunnassa
     // ja rivi pinoutuu (kohde-solu omalla rivillään). Rakenne, ei tekstiä.
     await page.setViewport({ width: 320, height: 700 });
@@ -3628,6 +3719,27 @@ async function a11yPerus(page) {
     (hairioOn.length === 1 && hairioOn[0].endsWith("A") && hairioOff === 0)
       ? ok("monitori: häiriöbanneri näyttää pysäkkiä koskevan häiriön, ei muuta; tyhjällä listalla ei banneria")
       : fail(`monitori: häiriöbanneri väärin (päällä ${JSON.stringify(hairioOn)}, tyhjänä ${hairioOff})`);
+    // Vuorotiedote monitorin rivillä (4.12.2026): rivin 2 vuoroon NO_SERVICE -> rivillä merkintä, banneri ei toista sitä.
+    const monVuoro = await page.evaluate(async () => {
+      const rows = [...document.querySelectorAll("#mRows tr[data-trip]")].filter(r => r.dataset.trip);
+      if (rows.length < 2) return { skip: rows.length };
+      const nyt = Math.floor(Date.now() / 1000);
+      window.__hairioTesti = [{ alertHeaderText: "V1", alertEffect: "NO_SERVICE", alertSeverityLevel: "WARNING",
+        effectiveStartDate: nyt - 3600, effectiveEndDate: nyt + 2 * 86400, entities: [{ __typename: "Trip", gtfsId: rows[1].dataset.trip }] }];
+      await refreshNow();
+      const r2 = document.querySelectorAll("#mRows tr[data-trip]")[1];
+      const m = r2 && r2.querySelector("[data-trip-alert]");
+      const res = { m: m ? m.dataset.tripAlert + ":" + m.textContent.trim() : null, banneri: document.querySelectorAll("#mAlerts [data-m-alert]").length };
+      window.__hairioTesti = [];
+      await refreshNow();
+      res.off = document.querySelectorAll("#mRows [data-trip-alert]").length;
+      delete window.__hairioTesti;
+      return res;
+    });
+    if (monVuoro.skip != null) info(`monitori: vuorotiedote ohitettu, rivejä vain ${monVuoro.skip}`);
+    else (monVuoro.m === "cancel:V1" && monVuoro.banneri === 0 && monVuoro.off === 0)
+      ? ok("monitori: vuorotiedote näkyy lähtörivillä, banneri ei toista sitä; tyhjällä listalla ei merkintää")
+      : fail(`monitori: vuorotiedote väärin ${JSON.stringify(monVuoro)}`);
     // Kioski on auki viikkoja: päivitys hakee häiriöt ohi istuntovälimuistin (force) enintään 60 s välein. Vakoilija
     // korvaa haun; ensin alle 60 s edellisestä (ei pakotusta), sitten kello 61 s eteenpäin (pakotettu haku).
     const hairioHaut = await page.evaluate(async () => {
