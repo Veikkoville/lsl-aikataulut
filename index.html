@@ -1815,6 +1815,10 @@
   .desk .deps td, .desk .deps th { font-size: 1em; padding: 0.45rem 0.5rem; }
   /* Linjakortin varianttivuoro: lähtöpysäkki omalla rivillään määränpään alla (V2, 4.10.2026). */
   .dep-from { display: block; font-size: 0.88em; color: var(--muted); overflow-wrap: anywhere; }
+  /* Vuoroon kohdistettu tiedote lähtörivillä (4.12.2026): liikennöitsijän otsikko kohteen alla */
+  .dep-alert { display: block; font-size: 0.88em; font-weight: var(--wmed); overflow-wrap: anywhere; }
+  .dep-alert .ic { color: var(--sev-severe); }
+  .m-dest .dep-alert { white-space: normal; font-size: 0.6em; }
   /* Lähtölistan päivämerkintä huomisen ja myöhempien päivien lähdöille ("ma 04:40"). */
   .dep-day { font-size: 0.85em; font-weight: var(--wmed); }
   /* Peruttu vuoro (realtimeState CANCELED): rivi yliviivattuna, sana "Peruttu" näkyy ja luetaan tekstinä. Ei opacitya:
@@ -11511,13 +11515,16 @@ function loadAlerts(force) {
              alertHeaderText@L alertDescriptionText@L alertSeverityLevel alertEffect alertUrl
              effectiveStartDate effectiveEndDate
              route { gtfsId } stop { gtfsId }
-             entities { __typename ... on Stop { gtfsId } ... on Route { gtfsId } ... on StopOnRoute { stop { gtfsId } route { gtfsId } } }
+             entities { __typename ... on Stop { gtfsId } ... on Route { gtfsId } ... on StopOnRoute { stop { gtfsId } route { gtfsId } }
+               ... on Trip { gtfsId route { gtfsId shortName } } ... on StopOnTrip { stop { gtfsId } trip { gtfsId route { gtfsId shortName } } } }
            }
          }`, { feeds: [feed] });
       const now = Date.now() / 1000;
-      return (data.alerts || []).filter(a =>
+      const list = (data.alerts || []).filter(a =>
         !(a.effectiveStartDate && a.effectiveStartDate > now) &&
         !(a.effectiveEndDate && a.effectiveEndDate < now));
+      curTripAlerts = tripAlertsOf(list);
+      return list;
     })().catch(err => { alertsPromise = null; throw err; });
   }
   return alertsPromise;
@@ -11794,6 +11801,12 @@ function lineTokensFromText(text) {
 function alertMatchesRoute(a, routeGtfsId, shortName, stopIds) {
   if (a.route && a.route.gtfsId === routeGtfsId) return true;
   if (a.stop && stopIds.has(a.stop.gtfsId)) return true;
+  // Kaikki kohteet (4.12.2026): vanha route-kenttä kertoo vain ensimmäisen linjan, joten Lahden "Linjat 71 ja 72"
+  // -tiedote (6 linjaa) näkyi esim. 72B:n sivulla vain otsikon numeroiden varassa. Myös vuorotiedotteen linja.
+  // Pysäkin kautta vain pysäkkikohde (Stop): StopOnRoute- ja StopOnTrip-kohteen pysäkki koskee vain sen linjaa tai vuoroa,
+  // joten linjan 8 vuoron tiedote Trio C:llä ei kuulu linjan 3 sivulle.
+  if (alertTargets(a).routes.has(routeGtfsId)) return true;
+  if ((a.entities || []).some(e => e && e.__typename === "Stop" && stopIds.has(e.gtfsId))) return true;
   const sn = (shortName || "").toUpperCase();
   // CMS/ylläpito-tiedotteiden valmiiksi poimitut linjat (otsikossa ei aina numeroita)
   if (Array.isArray(a.lines) && a.lines.includes(sn)) return true;
@@ -11817,8 +11830,63 @@ function alertTargets(a) {
       if (e.stop?.gtfsId) stops.add(e.stop.gtfsId);
       if (e.route?.gtfsId) routes.add(e.route.gtfsId);
     }
+    // Vuorotiedote (4.12.2026): vuoron linja, ja StopOnTripissä myös pysäkki. Lähtörivin merkintä: tripAlertsOf.
+    else if (e.__typename === "Trip") { if (e.route?.gtfsId) routes.add(e.route.gtfsId); }
+    else if (e.__typename === "StopOnTrip") {
+      if (e.stop?.gtfsId) stops.add(e.stop.gtfsId);
+      if (e.trip?.route?.gtfsId) routes.add(e.trip.route.gtfsId);
+    }
   }
   return { stops, routes };
+}
+
+/* Vuoroon kohdistetut tiedotteet lähtöriveille (4.12.2026). Lahdessa liikennöitsijät kirjaavat peruutukset itse Reittioppaan
+   tiedotteina (LSL 4.12.: lähes päivittäin), eivät reaaliaikadatan peruutuksina, joten lähtölista näytti perutun lähdön
+   tavallisena. Tiedote, jonka kohde on vuoro (Trip) tai vuoro tietyllä pysäkillä (StopOnTrip), merkitään lähtöriville
+   liikennöitsijän otsikolla; vaikutus NO_SERVICE merkitsee lähdön perutuksi, ellei reaaliaikadata näytä sen kulkevan
+   (osittainen peruutus tai väärin kohdistettu tiedote ei saa merkitä kulkevaa lähtöä perutuksi). Vuoron tunnus on sama
+   joka päivä, joten merkintä koskee vain tiedotteen voimassaoloaikaan osuvia lähtöjä (loppu puuttuu: alkupäivää
+   seuraavaan klo 4:ään). curTripAlerts päivittyy loadAlertsissa ja näkymien häiriöhaussa (smoke-koukku __hairioTesti). */
+let curTripAlerts = [];
+function tripAlertsOf(raw) {
+  const out = [];
+  for (const a of raw || []) {
+    const trips = new Set(), stopTrips = new Set();
+    for (const e of a.entities || []) {
+      if (e?.__typename === "Trip" && e.gtfsId) trips.add(e.gtfsId);
+      else if (e?.__typename === "StopOnTrip" && e.trip?.gtfsId && e.stop?.gtfsId) stopTrips.add(e.stop.gtfsId + "|" + e.trip.gtfsId);
+    }
+    if (trips.size || stopTrips.size) out.push({ a, trips, stopTrips, cancel: a.alertEffect === "NO_SERVICE" });
+  }
+  return out;
+}
+const tripAlertsSig = list => (list || []).map(x =>
+  (x.a.alertHeaderText || "") + "|" + (x.a.alertEffect || "") + "|" + [...x.trips, ...x.stopTrips].join(",")).join(";");
+function tripAlertFor(st, stopId) {
+  const tid = st && st.trip && st.trip.gtfsId;
+  if (!tid || !curTripAlerts.length) return null;
+  const dep = (st.serviceDay || 0) + (st.scheduledDeparture || 0);
+  let best = null;
+  for (const x of curTripAlerts) {
+    if (!(x.trips.has(tid) || (stopId && x.stopTrips.has(stopId + "|" + tid)))) continue;
+    const alku = x.a.effectiveStartDate || 0;
+    let loppu = x.a.effectiveEndDate;
+    if (!loppu) { const d = new Date((alku || Date.now() / 1000) * 1000); d.setHours(28, 0, 0, 0); loppu = d.getTime() / 1000; }
+    if (dep < alku || dep > loppu) continue;
+    if (!best || (x.cancel && !best.cancel)) best = x;
+  }
+  return best;
+}
+// Lähtörivin vuorotiedote: { a, cancel, html } tai null. used (Set) kerää riveille päätyneiden tiedotteiden avaimet (alertKey),
+// jotta pysäkkisivun, monitorin ja tiskin banneri ei toista niitä. Avain eikä olio: ohi välimuistin tehty haku tuo uudet oliot,
+// vaikka rivejä ei piirretä uudelleen.
+function tripAlertRow(st, stopId, used) {
+  const x = tripAlertFor(st, stopId);
+  if (!x) return null;
+  if (used) used.add(alertKey(x.a));
+  return { a: x.a, cancel: x.cancel && !st.realtime,
+    html: `<span class="dep-alert" data-trip-alert="${x.cancel ? "cancel" : "warn"}">${icon(isDisruption(x.a) ? "warning" : "info")} ` +
+      `${esc(x.a.alertHeaderText || t("alertDefault"))}</span>` };
 }
 // Pysäkin perusnimi ilman suunta- tai pysäkkitunnusta ("Suvantokatu P" -> "suvantokatu").
 function deskStopBase(n) { return String(n || "").toLowerCase().replace(/[\s,]+([a-zåäö]{1,2}|\d{1,2}[a-zåäö]?)$/, "").trim(); }
@@ -12310,7 +12378,7 @@ function tripTailGeo(patStops, i, n) {
 // Täytetään julisteen omasta pysäkkikyselystä ja erätulostuksen stops(ids:)-kyselystä.
 const STOP_NATIVE = new Map();
 // Lähtölistojen kyselyihin: vuoron ensimmäinen ja viimeinen pysähdys (dropArrivals).
-const TRIP_ENDS_FIELDS = "departureStoptime { scheduledDeparture stop { gtfsId } } " +
+const TRIP_ENDS_FIELDS = "gtfsId departureStoptime { scheduledDeparture stop { gtfsId } } " +
   "arrivalStoptime { scheduledArrival stop { gtfsId } }";
 function dropArrivals(stop, stopId) {
   if (!stop || !Array.isArray(stop.stoptimesWithoutPatterns)) return;
@@ -12330,7 +12398,7 @@ const FAV_STOPS_QUERY = `
     stops(ids: $ids) {
       gtfsId name@L code
       stoptimesWithoutPatterns(numberOfDepartures: 3, omitNonPickups: true) {
-        scheduledDeparture realtimeDeparture realtime serviceDay headsign@L
+        scheduledDeparture realtimeDeparture realtime realtimeState serviceDay headsign@L
         trip { wheelchairAccessible occupancy { occupancyStatus } route { gtfsId shortName color textColor } ${TRIP_ENDS_FIELDS} }
       }
     }
@@ -12378,7 +12446,7 @@ const NEARBY_QUERY = `
       edges { node { distance stop {
         gtfsId name@L code wheelchairBoarding
         stoptimesWithoutPatterns(numberOfDepartures: 3, omitNonPickups: true) {
-          scheduledDeparture realtimeDeparture realtime serviceDay headsign@L
+          scheduledDeparture realtimeDeparture realtime realtimeState serviceDay headsign@L
           trip { wheelchairAccessible occupancy { occupancyStatus } route { gtfsId shortName color textColor } ${TRIP_ENDS_FIELDS} }
         }
       } } }
@@ -12554,6 +12622,9 @@ function depTableRows(stoptimes, opts) {
     return true;
   }).map(st => {
     const d = depInfo(st);
+    // Vuorotiedote (tripAlertRow): pysäkki rivin omasta laiturista tai pysäkistä, muuten listan pysäkki (opts.stopId).
+    const ta = tripAlertRow(st, (st._plat && st._plat.id) || (st.stop && st.stop.gtfsId) || (opts && opts.stopId), opts && opts.used);
+    if (ta && ta.cancel) d.canceled = true;
     const acc = st.trip?.wheelchairAccessible === "POSSIBLE"
       ? ` <span role="img" aria-label="${t("accVehicle")}" title="${t("accVehicle")}">${icon("wheelchair")}</span>` : "";
     const rid = st.trip && st.trip.route && st.trip.route.gtfsId;
@@ -12568,9 +12639,9 @@ function depTableRows(stoptimes, opts) {
     // _plat: tiskin terminaalinäkymän rivin laituri (kaikki laiturit yhdessä listassa). Linkki avaa laiturin oman
     // kortin, josta saa myös sen pysäkin tulosteen.
     const plat = st._plat ? platChipHtml(st._plat) + " " : "";
-    return `<tr data-depkey="${esc(depKey(st))}"${d.canceled ? ' class="dep-cancel"' : ""}>
+    return `<tr data-depkey="${esc(depKey(st))}" data-trip="${esc((st.trip && st.trip.gtfsId) || "")}"${d.canceled ? ' class="dep-cancel"' : ""}>
       <td>${badge}</td>
-      <td>${plat}${esc(st.headsign || "")}${acc}${occupancyHtml(st.trip)}${from}</td>
+      <td>${plat}${esc(st.headsign || "")}${acc}${occupancyHtml(st.trip)}${from}${ta ? ta.html : ""}</td>
       ${d.canceled ? `<td class="dep-cancel-cell${clock ? " dep-when" : ""}">${canceledCellHtml(st)}</td>` :
       `<td class="${d.rt ? "rt" : ""}${clock ? " dep-when" : ""}">${clock ? depClockCell(st, d)
         : `${d.day ? `<span class="dep-day">${esc(d.day)}</span> ` : ""}${d.when}${d.rt ? rtMarkHtml() : ""}`}</td>`}
@@ -12581,7 +12652,7 @@ function depTableRows(stoptimes, opts) {
 // opts välitetään depTableRowsille (palvelutiski: { clock: true }).
 function stopDepGroupHtml(stop, extra, opts) {
   dropArrivals(stop);
-  const rows = depTableRows(stop.stoptimesWithoutPatterns, opts);
+  const rows = depTableRows(stop.stoptimesWithoutPatterns, { ...(opts || {}), stopId: stop.gtfsId });
   if (!rows) return "";
   const acc = stop.wheelchairBoarding === "POSSIBLE"
     ? ` <span class="acc-mark" role="img" aria-label="${t("accStop")}" title="${t("accStop")}">${icon("wheelchair")}</span>` : "";
@@ -15195,11 +15266,15 @@ async function viewStop(stopId, autoPrint) {
 
   let routeFilter = null;
   let lastStopData = null;
+  // Riveille päätyneet vuorotiedotteet (banneri ei toista niitä) ja tiedotejoukon tunniste viimeisimmässä piirrossa.
+  let rowTripAlerts = new Set(), rowsTripSig = "";
 
   const renderRows = stop => {
     const sts = (stop.stoptimesWithoutPatterns || []).filter(st =>
       !routeFilter || st.trip?.route?.gtfsId === routeFilter);
-    return depTableRows(routeFilter ? sts : sts.slice(0, 15))
+    rowTripAlerts = new Set();
+    rowsTripSig = tripAlertsSig(curTripAlerts);
+    return depTableRows(routeFilter ? sts : sts.slice(0, 15), { stopId, used: rowTripAlerts })
       || `<tr><td colspan="3" class="muted">${t("noUpcoming")}</td></tr>`;
   };
 
@@ -15280,13 +15355,22 @@ async function viewStop(stopId, autoPrint) {
       const raw = Array.isArray(window.__hairioTesti) ? window.__hairioTesti : await loadAllAlerts(force);
       const el = document.getElementById("stopAlerts");
       if (!el || navStale(nav)) return;
+      // Vuorotiedotteet lähtöriveille: piirretään rivit uudelleen heti, kun tiedotejoukko muuttui (ei odoteta 30 s).
+      curTripAlerts = tripAlertsOf(raw);
+      if (tripAlertsSig(curTripAlerts) !== rowsTripSig) {
+        const tbody = document.getElementById("depRows");
+        const snap = focusSnap(tbody && tbody.closest("table"));
+        if (tbody) tbody.innerHTML = renderRows(lastStopData || stop);
+        focusRestore(snap);
+      }
       const routes = stop.routes || [];
       const m = deskMatchAlerts(raw, {
         stopIds: new Set([stopId]), stopNames: [stop.name],
         routeIds: new Set(routes.map(r => r.gtfsId).filter(Boolean)),
         shortNames: new Set(routes.map(r => r.shortName).filter(Boolean)),
       });
-      const html = m.stop.map(a => alertHtml(a, true)).join("") + m.line.map(a => alertHtml(a, false)).join("");
+      const notRow = a => !rowTripAlerts.has(alertKey(a));
+      const html = m.stop.filter(notRow).map(a => alertHtml(a, true)).join("") + m.line.filter(notRow).map(a => alertHtml(a, false)).join("");
       if (html !== stopAlertsHtml) { el.innerHTML = html; stopAlertsHtml = html; }
     } catch (e) { /* häiriöhaun virhe ei estä lähtölistaa eikä näytä virhettä */ }
   };
@@ -15525,6 +15609,8 @@ async function viewMonitor(stopId) {
   // Kioski on auki viikkoja: haku ohi istuntovälimuistin (force) enintään 60 s välein kuten tiskillä, muuten
   // loadAllAlerts palauttaisi ensimmäisen haun tuloksen niin kauan kuin sivu on auki.
   let alertsFetchedAt = 0;
+  // Riveille päätyneet vuorotiedotteet (banneri ei toista niitä) ja tiedotejoukon tunniste viimeisimmässä piirrossa.
+  let monRowAlerts = new Set(), monRowsSig = "";
   const fillMonitorAlerts = async stop => {
     const el = document.getElementById("mAlerts");
     if (!el) return;
@@ -15532,13 +15618,18 @@ async function viewMonitor(stopId) {
       const force = Date.now() - alertsFetchedAt >= 60000;
       if (force) alertsFetchedAt = Date.now();
       const raw = Array.isArray(window.__hairioTesti) ? window.__hairioTesti : await loadAllAlerts(force);
+      curTripAlerts = tripAlertsOf(raw);
+      if (tripAlertsSig(curTripAlerts) !== monRowsSig) {
+        const tb = document.getElementById("mRows");
+        if (tb) tb.innerHTML = rowsHtml(stop);
+      }
       const sts = stop.stoptimesWithoutPatterns || [];
       const m = deskMatchAlerts(raw, {
         stopIds: new Set([stopId]), stopNames: [stop.name],
         routeIds: new Set(sts.map(s => s.trip?.route?.gtfsId).filter(Boolean)),
         shortNames: new Set(sts.map(s => s.trip?.route?.shortName).filter(Boolean)),
       });
-      el.innerHTML = monitorAlertsHtml([...m.stop, ...m.line]);
+      el.innerHTML = monitorAlertsHtml([...m.stop, ...m.line].filter(a => !monRowAlerts.has(alertKey(a))));
     } catch (e) { /* häiriöhaun virhe ei saa tyhjentää taulua eikä näyttää virhettä kioskissa */ }
   };
   // Kioskinäyttö on ilman valvojaa: jos verkko katkeaa, taulu EI saa jäädä väittämään
@@ -15550,14 +15641,18 @@ async function viewMonitor(stopId) {
 
   const rowsHtml = stop => {
     const sts = (stop.stoptimesWithoutPatterns || []).slice(0, 12);
+    monRowAlerts = new Set();
+    monRowsSig = tripAlertsSig(curTripAlerts);
     if (!sts.length) return `<tr><td colspan="3" class="muted">${t("noUpcoming")}</td></tr>`;
     return sts.map(st => {
       const r = st.trip?.route || {};
       const d = depInfo(st);
+      const ta = tripAlertRow(st, stopId, monRowAlerts);
+      if (ta && ta.cancel) d.canceled = true;
       const style = r.color ? ` style="background:#${esc(r.color)};color:${badgeText(r.color, r.textColor)}"` : "";
-      return `<tr${d.canceled ? ' class="dep-cancel"' : ""}>
+      return `<tr data-trip="${esc((st.trip && st.trip.gtfsId) || "")}"${d.canceled ? ' class="dep-cancel"' : ""}>
         <td class="m-line"><span class="badge"${style}>${esc(r.shortName || "")}</span></td>
-        <td class="m-dest">${esc(st.headsign || "")}</td>
+        <td class="m-dest">${esc(st.headsign || "")}${ta ? ta.html : ""}</td>
         ${d.canceled ? `<td class="m-when dep-cancel-cell">${canceledCellHtml(st)}</td>` :
         `<td class="m-when${d.rt ? " rt" : ""}">${d.day ? esc(d.day) + " " : ""}${esc(d.when)}${d.rt ? rtMarkHtml() : ""}</td>`}
       </tr>`;
@@ -18760,7 +18855,7 @@ const DESK_DEPS_QUERY = `query ($id: String!) {
     gtfsId name@L code lat lon wheelchairBoarding
     routes { gtfsId shortName }
     stoptimesWithoutPatterns(numberOfDepartures: 8, omitNonPickups: true) {
-      scheduledDeparture realtimeDeparture realtime serviceDay headsign@L
+      scheduledDeparture realtimeDeparture realtime realtimeState serviceDay headsign@L
       trip { wheelchairAccessible occupancy { occupancyStatus } route { gtfsId shortName color textColor } ${TRIP_ENDS_FIELDS} }
     }
   }
@@ -18772,7 +18867,7 @@ const DESK_STATION_DEPS_QUERY = `query ($id: String!) {
     gtfsId name@L lat lon
     stops { gtfsId name@L platformCode routes { gtfsId shortName } }
     stoptimesWithoutPatterns(numberOfDepartures: 16, omitNonPickups: true) {
-      scheduledDeparture realtimeDeparture realtime serviceDay headsign@L
+      scheduledDeparture realtimeDeparture realtime realtimeState serviceDay headsign@L
       stop { gtfsId name@L platformCode }
       trip { wheelchairAccessible occupancy { occupancyStatus } route { gtfsId shortName color textColor } ${TRIP_ENDS_FIELDS} }
     }
@@ -18786,7 +18881,7 @@ const DESK_GROUP_DEPS_QUERY = `query ($ids: [String]) {
   stops(ids: $ids) {
     gtfsId name@L platformCode lat lon routes { gtfsId shortName }
     stoptimesWithoutPatterns(numberOfDepartures: 12, omitNonPickups: true) {
-      scheduledDeparture realtimeDeparture realtime serviceDay headsign@L
+      scheduledDeparture realtimeDeparture realtime realtimeState serviceDay headsign@L
       trip { wheelchairAccessible occupancy { occupancyStatus } route { gtfsId shortName color textColor } ${TRIP_ENDS_FIELDS} }
     }
   }
@@ -18800,7 +18895,7 @@ const DESK_TERM_DEPS_QUERY = `query ($ids: [String], $n: Int, $range: Int) {
   stops(ids: $ids) {
     gtfsId name@L platformCode lat lon routes { gtfsId shortName }
     stoptimesWithoutPatterns(numberOfDepartures: $n, timeRange: $range, omitNonPickups: true) {
-      scheduledDeparture realtimeDeparture realtime serviceDay headsign@L
+      scheduledDeparture realtimeDeparture realtime realtimeState serviceDay headsign@L
       trip { pattern { code } wheelchairAccessible occupancy { occupancyStatus } route { gtfsId shortName color textColor } ${TRIP_ENDS_FIELDS} }
     }
   }
@@ -21014,22 +21109,29 @@ async function viewServiceDesk() {
   };
   // opts.at = onnistuneen haun hetki (Päivitetty klo), opts.failed = tämä piirto on epäonnistuneen päivityksen
   // jälkeen: lista on viimeksi onnistuneesta hausta, ja sen alle tulee merkintä epäonnistumisesta.
+  // Vuorotiedotteet lähtöriveille: tiedotejoukon tunniste viimeisimmässä piirrossa; häiriöhaku piirtää rivit uudelleen,
+  // jos joukko muuttui (renderStopAlerts).
+  let deskRowsSig = "", deskLastOpts = null, deskRowAlerts = new Set();
   const renderDeskDeps = (stop, opts) => {
     const dep = document.getElementById("deskDeps");
     if (!dep) return;
+    deskRowsSig = tripAlertsSig(curTripAlerts);
+    deskLastOpts = opts;
+    deskRowAlerts = new Set();
+    const rowOpts = { ...DESK_DEP_OPTS, used: deskRowAlerts };
     // R1: kohdistus säilyy 30 s päivityksessä, jossa lähtölista, linjamerkit ja Tulosteet-välilehden linjavalinta
     // piirretään uudelleen.
     const snap = focusSnap(dep, document.getElementById("deskLines"), document.getElementById("deskLineList"));
     // Terminaali: otsikkona aseman nimi ja pysäkkien määrä, rivillä pysäkin tunnus (linkki pysäkin omaan korttiin).
     // clock: kellonaika, minuutit ja myöhästyminen samalla rivillä (erä B, B5).
-    const rows = stop.terminal ? depTableRows(stop.stoptimesWithoutPatterns, DESK_DEP_OPTS) : "";
+    const rows = stop.terminal ? depTableRows(stop.stoptimesWithoutPatterns, rowOpts) : "";
     const deps = stop.terminal
       ? `<h3 class="stophead">${esc(stop.name || "")} <span class="muted desk-terminal-n">${esc(t("deskTerminalAll", { n: stop.platforms || "" }))}</span></h3>`
         + ((stop.plats || []).length ? `<p class="desk-terminal-plats">${t("deskTerminalStops")} ${stop.plats.map(platChipHtml).join(" ")}</p>` : "")
         + (rows ? `<table class="deps">${depTheadSr()}<tbody>${rows}</tbody></table>`
           : stop.filter ? (stop.filter.emptyMsg ? `<p class="muted">${esc(stop.filter.emptyMsg)}</p>` : "")
           : `<p class="muted">${t("deskDepsNone")}</p>`)
-      : stopDepGroupHtml(stop, "", DESK_DEP_OPTS)
+      : stopDepGroupHtml(stop, "", rowOpts)
         || `<h3 class="stophead">${esc(stop.name || "")}</h3><p class="muted">${t("deskDepsNone")}</p>`;
     dep.innerHTML = deps
       + `<p class="muted desk-deps-upd">${CONFIG.departureRealtime === false ? "" : `<span class="rt">●</span> ${t("rtLegend")} · `}${t("deskUpdated", { time: fmtClock((opts && opts.at || new Date()).toISOString()) })}</p>`
@@ -21057,9 +21159,12 @@ async function viewServiceDesk() {
     try { raw = await loadAllAlerts(false); } catch (e) { return; }
     const box = document.getElementById("deskStopAlerts");
     if (!box || !live() || curStop !== id) return;
+    curTripAlerts = tripAlertsOf(raw);
+    if (tripAlertsSig(curTripAlerts) !== deskRowsSig) { renderDeskDeps(stop, deskLastOpts); return; }
     const plats = stop.terminal ? (stop.plats || []) : [];
     const routes = (stop.routes || []).length ? stop.routes : (curStopObj?.routes || []);
-    const m = deskMatchAlerts(raw, {
+    // Riveillä jo näkyvä vuorotiedote ei toistu kortin yläosassa eikä linjamerkkinä.
+    const m = deskMatchAlerts((raw || []).filter(a => !deskRowAlerts.has(alertKey(a))), {
       stopIds: new Set(stop.terminal ? plats.map(p => p.id) : [stop.gtfsId]),
       stopNames: stop.terminal ? plats.map(p => p.name) : [stop.name],
       routeIds: new Set(routes.map(r => r.gtfsId).filter(Boolean)),
