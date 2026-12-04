@@ -272,7 +272,7 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       ja jälkeen; prod-smoke vihreä · tarkistus 2027-01-11 (pisteet ja mittari: CoS 7.11., tarkennettu 26.11.)
       Oikea data: oikeilla nimillä (Lahti "Matkakeskus" ja kaksikielisen kaupungin ruotsinkielinen nimi) jokainen kenttä
       valitsee näppäimistöllä saman pysäkin tai paikan (gtfsId tai koordinaatit) kuin ennen muutosta.
-- [ ] index.html: ehdotuslistojen combobox, vaihe 3: loput hakukentät (tulostekeskuksen `posterStopQ`, `rpStopQ`, `nearQ`
+- [x] (PR, 2026-12-04) index.html: ehdotuslistojen combobox, vaihe 3: loput hakukentät (tulostekeskuksen `posterStopQ`, `rpStopQ`, `nearQ`
       ja tiskin A->B `bindDeskPlace`) ARIA-comboboxeiksi. Nämä käyttävät omaa ehdotuskoodia, joten selvitä ensin,
       voiko ne siirtää `bindPlaceInput`iin. Todennus: smoke, kuten etusivun combobox-tarkistus. (vaihe 2, 2026-12-02)
       Pisteet: arvo 3/3 · kiire 1/3 · työ M · myynti 1/3 · uutuus 0/2 = 7

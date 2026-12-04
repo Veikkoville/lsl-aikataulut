@@ -16989,6 +16989,7 @@ function bindPosterStopSearch() {
   const go = document.getElementById("posterStopGo");
   if (!q || !list || !go) return;
   let timer = null, seq = 0, matches = [], picked = null;
+  ariaCombobox(q, list);
   const pick = s => {
     picked = s;
     q.value = s.name + (s.code ? " (" + s.code + ")" : "");
@@ -17209,6 +17210,7 @@ function bindNearbyTab() {
   const go = document.getElementById("nearGo"), st = document.getElementById("nearStatus");
   if (!q || !list || !go) return;
   let timer = null, seq = 0, matches = [];
+  ariaCombobox(q, list);
   q.addEventListener("input", () => {
     clearTimeout(timer);
     nearPlace = null; go.disabled = true;
@@ -17996,6 +17998,54 @@ async function renderSavedTrips() {
       if (el) el.textContent = t("connFail");
     }
   });
+}
+
+// ARIA-combobox valmiin ehdotuskoodin päälle (combobox vaihe 3: tulostekeskuksen pysäkki- ja lähialuehaku,
+// uusintapainatuksen pysäkkihaku, tiskin A->B). Kentän oma koodi täyttää listan `button.item`-riveillä ja piilottaa
+// sen `hidden`-attribuutilla; tämä lisää roolit (combobox, listbox, option), aria-expandedin ja
+// aria-activedescendantin, ja nuolet liikuttavat aktiivista vaihtoehtoa fokuksen pysyessä kentässä.
+// Enter klikkaa aktiivisen vaihtoehdon ennen kentän omaa Enter-käsittelijää (ensimmäinen on aluksi aktiivinen).
+function ariaCombobox(input, listEl) {
+  if (!input || !listEl || input.getAttribute("role") === "combobox") return;
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  if (listEl.id) input.setAttribute("aria-controls", listEl.id);
+  listEl.setAttribute("role", "listbox");
+  const optEls = () => [...listEl.querySelectorAll('[role="option"]')];
+  const setActive = el => {
+    optEls().forEach(o => o.setAttribute("aria-selected", String(o === el)));
+    if (el) { input.setAttribute("aria-activedescendant", el.id); el.scrollIntoView({ block: "nearest" }); }
+    else input.removeAttribute("aria-activedescendant");
+  };
+  const sync = () => {
+    const btns = [...listEl.querySelectorAll("button.item")];
+    btns.forEach((b, i) => {
+      if (b.getAttribute("role") === "option") return;
+      b.setAttribute("role", "option"); b.setAttribute("tabindex", "-1"); b.setAttribute("aria-selected", "false");
+      b.id = (listEl.id || "cbList") + "Opt" + i;
+      if (b.parentElement && b.parentElement.tagName === "LI") b.parentElement.setAttribute("role", "presentation");
+    });
+    const open = !listEl.hidden && btns.length > 0;
+    input.setAttribute("aria-expanded", String(open));
+    if (!open) input.removeAttribute("aria-activedescendant");
+    else if (!optEls().some(o => o.getAttribute("aria-selected") === "true")) setActive(optEls()[0]);
+  };
+  new MutationObserver(sync).observe(listEl, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+  input.addEventListener("keydown", e => {
+    if (listEl.hidden) return;
+    const opts = optEls();
+    if (!opts.length) return;
+    const cur = opts.findIndex(o => o.getAttribute("aria-selected") === "true");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive(opts[e.key === "ArrowDown" ? Math.min(cur + 1, opts.length - 1) : Math.max(cur - 1, 0)]);
+    } else if (e.key === "Enter" && !e.isComposing && cur >= 0) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      opts[cur].click();
+    }
+  }, true);
+  sync();
 }
 
 // Yhdistetty osoite-/pysäkkihaku: kirjoitus hakee ehdotukset, valinta antaa
@@ -20709,6 +20759,8 @@ async function viewServiceDesk() {
 
   const fromCtl = bindDeskPlace(fromEl, document.getElementById("deskFromList"), p => { dFrom = p; }, () => toEl.focus());
   const toCtl = bindDeskPlace(toEl, document.getElementById("deskToList"), p => { dTo = p; }, runSearch);
+  ariaCombobox(fromEl, document.getElementById("deskFromList"));
+  ariaCombobox(toEl, document.getElementById("deskToList"));
   // Luonnollisen kielen kenttä: täyttää Mistä/Minne + ajan ja ajaa haun. Lauseen kellonaika
   // ("klo 15") otetaan nyt käyttöön; lause ilman aikaa palauttaa haun nykyhetkeen.
   const nlCtl = {
@@ -26243,6 +26295,7 @@ async function bindReprintTab(routes, today, opts) {
   };
   const sq = document.getElementById("rpStopQ"), sl = document.getElementById("rpStopList");
   let sTimer = null, sSeq = 0, sHits = [];
+  ariaCombobox(sq, sl);
   sq.addEventListener("input", () => {
     clearTimeout(sTimer);
     const text = sq.value.trim();
