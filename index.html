@@ -1155,9 +1155,12 @@
      riviltä, vaikka naapurin nimi rivittyisi kolmelle riville (Ville 3.9.2026). */
   .poster-compact table.poster-matrix th.poster-line { text-align: left; vertical-align: top;
     min-width: 0; padding: 0 2mm 1.2mm 1.5mm; border-left: 0.25mm solid #999; }
+  /* min-width: min-content (5.12.2026): pisin sana mahtuu aina sarakkeeseen. Kapeassa tilassa (17 mm) Jyväskylän
+     Kauppatori 11:n "KESKUSSAIRAALA" valui naapurisarakkeen "VIITANIEMI"-tekstin päälle ja "Vanha keskussairaala"
+     linjamerkin päälle. Sama periaate kuin isossa tilassa: mieluummin leveämpi sarake kuin päällekkäinen teksti. */
   .poster-compact table.poster-matrix th.poster-line h4 { display: flex; flex-direction: column;
     align-items: flex-start; gap: 0.6mm; margin: 0; font-size: 0.75em; font-weight: 600; line-height: 1.15;
-    white-space: normal; max-width: 28mm; }
+    white-space: normal; max-width: 28mm; min-width: min-content; }
   .poster-compact table.poster-matrix th.poster-line h4 .badge { font-size: 1.3em; padding: 0.05em 0.4em;
     background: var(--header-bg, #333); color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .poster-compact table.poster-matrix th[scope="row"] { text-align: right; padding: 0 1.5mm 0 0.5mm;
