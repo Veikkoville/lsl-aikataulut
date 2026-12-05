@@ -287,7 +287,7 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       jälkeen · tarkistus 2026-12-10 (pisteet ja mittari: CoS 10.10., tarkennettu 26.11.)
       Oikea data: näkymän top 20 -listan määrät täsmäävät admin/api/stats-rajapinnan raakavastaukseen samalta 30 päivältä
       kolmella haulla (suurin ja listan viimeinen mukana). Vaatii admin-tunnuksen: CoS mittaa katselmoinnissa.
-- [ ] worker/admin-page.js: häiriötiedotteen käännösehdotus. Ylläpitäjä kirjoittaa tiedotteen suomeksi; "Ehdota käännös"
+- [x] (PR, 2026-12-05) worker/admin-page.js: häiriötiedotteen käännösehdotus. Ylläpitäjä kirjoittaa tiedotteen suomeksi; "Ehdota käännös"
       -nappi täyttää ruotsin- ja englanninkieliset kentät (titleSv, titleEn ja vastaavat kuvauskentät, rivi noin 255)
       selaimen omalla käännösrajapinnalla (`Translator`, ominaisuustunnistus), ja ihminen tarkistaa ennen tallennusta. Jos
       rajapintaa ei ole, nappia ei näytetä. Ei maksullista rajapintaa eikä palvelinpuolen käännöstä. Todennus:

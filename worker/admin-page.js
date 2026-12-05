@@ -256,6 +256,10 @@ export const ADMIN_HTML = `<!doctype html>
               <div class="field"><label for="bodySv">Kuvaus ruotsiksi</label><textarea id="bodySv" maxlength="2000" lang="sv"></textarea></div>
               <div class="field"><label for="titleEn">Otsikko englanniksi</label><input type="text" id="titleEn" maxlength="200" lang="en"></div>
               <div class="field"><label for="bodyEn">Kuvaus englanniksi</label><textarea id="bodyEn" maxlength="2000" lang="en"></textarea></div>
+              <div class="form-acts hide" id="trSuggestRow">
+                <button type="button" id="trSuggestBtn" class="btn btn-ghost btn-sm">Ehdota käännös</button>
+                <span class="muted" id="trSuggestMsg" role="status"></span>
+              </div>
             </details>
             <div class="grid2">
               <div class="field">
@@ -686,6 +690,38 @@ function startEdit(a){
   $("formTitle").scrollIntoView({ behavior:"smooth", block:"start" });
   $("title").focus({ preventScroll:true });
 }
+
+// Käännösehdotus selaimen omalla käännösrajapinnalla (Translator). Ei palvelinpuolen eikä maksullista
+// käännöstä: teksti ei lähde selaimesta. Nappi näkyy vain, jos rajapinta on olemassa. Ehdotus täyttää
+// vain lomakkeen kentät; ihminen tarkistaa ja tallentaa itse (ei automaattista tallennusta).
+if (typeof self !== "undefined" && "Translator" in self) show($("trSuggestRow"), true);
+$("trSuggestBtn").addEventListener("click", async () => {
+  const out = $("trSuggestMsg");
+  const src = { title: $("title").value.trim(), body: $("body").value.trim() };
+  if (!src.title && !src.body) { out.textContent = "Kirjoita ensin suomenkielinen teksti."; return; }
+  const btn = $("trSuggestBtn");
+  btn.disabled = true;
+  out.textContent = "Käännetään (ensimmäisellä kerralla selain lataa kielipaketin)...";
+  try {
+    // Molemmat kääntäjät luodaan heti klikkauksessa: kielipaketin lataus vaatii tuoreen käyttäjän eleen, joka
+    // vanhenisi, jos englannin kääntäjä luotaisiin vasta ruotsin latauksen ja käännöksen jälkeen. Kieliparin
+    // puuttuessa create hylkää, ja virhe näytetään alla.
+    const kielet = [["sv", "titleSv", "bodySv"], ["en", "titleEn", "bodyEn"]];
+    const kaantajat = await Promise.all(kielet.map(([lang]) => self.Translator.create({ sourceLanguage: "fi", targetLanguage: lang })));
+    for (let i = 0; i < kielet.length; i++) {
+      const [, tId, bId] = kielet[i], tr = kaantajat[i];
+      if (src.title) $(tId).value = (await tr.translate(src.title)).slice(0, 200);
+      if (src.body) $(bId).value = (await tr.translate(src.body)).slice(0, 2000);
+      if (tr.destroy) tr.destroy();
+    }
+    $("alertLangDetails").open = true;
+    out.textContent = "Ehdotus täytetty. Tarkista käännökset ennen tallennusta.";
+  } catch (e) {
+    out.textContent = "Käännösehdotusta ei saatu tällä selaimella.";
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 $("cancelBtn").addEventListener("click", resetForm);
 function resetForm(){
