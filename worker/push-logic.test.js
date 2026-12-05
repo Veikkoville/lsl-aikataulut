@@ -533,6 +533,19 @@ check(statsNoAuth.status === 403, "stats: ilman istuntoa → 403");
   }
 }
 
+// --- Häiriötiedotteen käännösehdotus: nappi oletuksena piilossa, näkyy vain ominaisuustunnistuksella ---
+{
+  check(/<div class="form-acts hide" id="trSuggestRow">[\s\S]*?<button type="button" id="trSuggestBtn"/.test(ADMIN_HTML),
+    "käännösehdotus: nappi on lomakkeella ja rivi on oletuksena piilossa (hide)");
+  check(/"Translator" in self\) show\(\$\("trSuggestRow"\), true\)/.test(ADMIN_HTML),
+    "käännösehdotus: rivi näytetään vain, jos Translator-rajapinta on olemassa");
+  check(!/\/translate|googleapis|deepl/i.test(ADMIN_HTML.slice(ADMIN_HTML.indexOf("trSuggestBtn"))),
+    "käännösehdotus: ei palvelinpuolen tai ulkoista käännöspalvelua");
+  const inline = ADMIN_HTML.slice(ADMIN_HTML.lastIndexOf("<script>") + 8, ADMIN_HTML.lastIndexOf("</script>"));
+  let syntaxOk = true; try { new Function(inline); } catch { syntaxOk = false; }
+  check(syntaxOk, "käännösehdotus: admin-sivun skripti jäsentyy");
+}
+
 // --- Kiintiösuoja (quotaGate): origin-portti + per-IP-purskeraja ---
 {
   const req = (headers = {}) => ({ headers: { get: k => headers[k] ?? null } });
