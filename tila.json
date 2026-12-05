@@ -1,0 +1,147 @@
+{
+  "versio": 1,
+  "paivitetty": "2026-12-05T17:23:32.015Z",
+  "vanhenee_tuntia": 12,
+  "palvelut": [
+    {
+      "id": "reittari",
+      "nimi": "Reittari",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Saatavuustarkistus ja Tuotanto-smoke",
+      "kuvaus": "Esittelysivu demo.reittari.fi vastasi. Viimeisin tuotanto-smoke 3.12.2026 klo 20.23 meni läpi."
+    },
+    {
+      "id": "luvat-ja-kuulutukset",
+      "nimi": "Savikurki Luvat ja kuulutukset",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Saatavuustarkistus ja aineiston haun syke",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/luvat vastasi. Aineisto haettu viimeksi 5.12.2026 klo 13.26."
+    },
+    {
+      "id": "jatehuollon-asiointi",
+      "nimi": "Savikurki Jätehuollon asiointi",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Saatavuustarkistus",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/jatehuolto vastasi."
+    },
+    {
+      "id": "tyonantajatuet",
+      "nimi": "Savikurki Työnantajatuet",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Saatavuustarkistus ja datavahti",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/tyonantajatuet vastasi. Datavahti 5.12.2026 klo 10.28: demo ja sen ulkoiset lähteet olivat kunnossa."
+    },
+    {
+      "id": "kesatyosetelit",
+      "nimi": "Savikurki Kesätyösetelit",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Saatavuustarkistus ja datavahti",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/kesatyosetelit vastasi. Datavahti 5.12.2026 klo 10.30: demo ja sen ulkoiset lähteet olivat kunnossa."
+    },
+    {
+      "id": "avustukset",
+      "nimi": "Savikurki Avustukset",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Saatavuustarkistus",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/avustukset vastasi."
+    },
+    {
+      "id": "de-minimis-rekisteri",
+      "nimi": "Savikurki De minimis -rekisteri",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 5.12.2026 klo 11.23: demo ja sen ulkoiset lähteet olivat kunnossa."
+    },
+    {
+      "id": "tapahtumaluvat",
+      "nimi": "Savikurki Tapahtumaluvat",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 5.12.2026 klo 12.23: demo ja sen ulkoiset lähteet olivat kunnossa."
+    },
+    {
+      "id": "uimavesitiedotus",
+      "nimi": "Savikurki Uimavesitiedotus",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 5.12.2026 klo 14.23: demo ja sen ulkoiset lähteet olivat kunnossa."
+    },
+    {
+      "id": "kulttuurivierailut",
+      "nimi": "Savikurki Kulttuurivierailut",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 5.12.2026 klo 15.23: demo ja sen ulkoiset lähteet olivat kunnossa."
+    },
+    {
+      "id": "elinvoimapaketti",
+      "nimi": "Savikurki Elinvoimapaketti",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-05T17:23:32.015Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 5.12.2026 klo 16.23: demo ja sen ulkoiset lähteet olivat kunnossa."
+    }
+  ],
+  "tapahtumat": [
+    {
+      "aika": "2026-12-05T08:23:33.788Z",
+      "palvelu": "tyonantajatuet",
+      "teksti": "Savikurki Työnantajatuet: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-05T01:23:35.061Z",
+      "palvelu": "tyonantajatuet",
+      "teksti": "Savikurki Työnantajatuet: häiriö (aiemmin toimii). Esittelysivu demo.savikurki.fi/tyonantajatuet vastasi. Datavahti 5.12.2026 klo 02.23 löysi vian: demo tai sen ulkoinen lähde on muuttunut, ja selvitys on kesken."
+    },
+    {
+      "aika": "2026-12-04T07:23:32.726Z",
+      "palvelu": "tapahtumaluvat",
+      "teksti": "Savikurki Tapahtumaluvat: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-03T11:23:32.496Z",
+      "palvelu": "tapahtumaluvat",
+      "teksti": "Savikurki Tapahtumaluvat: häiriö (aiemmin toimii). Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 3.12.2026 klo 12.23 löysi vian: demo tai sen ulkoinen lähde on muuttunut, ja selvitys on kesken."
+    },
+    {
+      "aika": "2026-12-02T15:23:33.740Z",
+      "palvelu": "kulttuurivierailut",
+      "teksti": "Savikurki Kulttuurivierailut: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-02T14:23:33.082Z",
+      "palvelu": "kulttuurivierailut",
+      "teksti": "Savikurki Kulttuurivierailut: häiriö (aiemmin toimii). Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 2.12.2026 klo 15.23 löysi vian: demo tai sen ulkoinen lähde on muuttunut, ja selvitys on kesken."
+    },
+    {
+      "aika": "2026-11-29T12:23:31.094Z",
+      "palvelu": "tyonantajatuet",
+      "teksti": "Savikurki Työnantajatuet: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-11-25T09:23:31.891Z",
+      "palvelu": "kesatyosetelit",
+      "teksti": "Savikurki Kesätyösetelit: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-11-25T00:39:55.923Z",
+      "palvelu": "kesatyosetelit",
+      "teksti": "Savikurki Kesätyösetelit: häiriö (aiemmin toimii). Esittelysivu demo.savikurki.fi/kesatyosetelit vastasi. Datavahti 25.11.2026 klo 02.23 löysi vian: demo tai sen ulkoinen lähde on muuttunut, ja selvitys on kesken."
+    },
+    {
+      "aika": "2026-11-24T01:23:44.761Z",
+      "palvelu": "tyonantajatuet",
+      "teksti": "Savikurki Työnantajatuet: häiriö (aiemmin toimii). Esittelysivu demo.savikurki.fi/tyonantajatuet vastasi. Datavahti 24.11.2026 klo 02.23 löysi vian: demo tai sen ulkoinen lähde on muuttunut, ja selvitys on kesken."
+    }
+  ]
+}
