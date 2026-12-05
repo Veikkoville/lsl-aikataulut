@@ -701,12 +701,15 @@ $("trSuggestBtn").addEventListener("click", async () => {
   if (!src.title && !src.body) { out.textContent = "Kirjoita ensin suomenkielinen teksti."; return; }
   const btn = $("trSuggestBtn");
   btn.disabled = true;
-  out.textContent = "Käännetään...";
+  out.textContent = "Käännetään (ensimmäisellä kerralla selain lataa kielipaketin)...";
   try {
-    for (const [lang, tId, bId] of [["sv", "titleSv", "bodySv"], ["en", "titleEn", "bodyEn"]]) {
-      const pair = { sourceLanguage: "fi", targetLanguage: lang };
-      if (await self.Translator.availability(pair) === "unavailable") throw new Error("pari");
-      const tr = await self.Translator.create(pair);
+    // Molemmat kääntäjät luodaan heti klikkauksessa: kielipaketin lataus vaatii tuoreen käyttäjän eleen, joka
+    // vanhenisi, jos englannin kääntäjä luotaisiin vasta ruotsin latauksen ja käännöksen jälkeen. Kieliparin
+    // puuttuessa create hylkää, ja virhe näytetään alla.
+    const kielet = [["sv", "titleSv", "bodySv"], ["en", "titleEn", "bodyEn"]];
+    const kaantajat = await Promise.all(kielet.map(([lang]) => self.Translator.create({ sourceLanguage: "fi", targetLanguage: lang })));
+    for (let i = 0; i < kielet.length; i++) {
+      const [, tId, bId] = kielet[i], tr = kaantajat[i];
       if (src.title) $(tId).value = (await tr.translate(src.title)).slice(0, 200);
       if (src.body) $(bId).value = (await tr.translate(src.body)).slice(0, 2000);
       if (tr.destroy) tr.destroy();

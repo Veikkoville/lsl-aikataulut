@@ -541,6 +541,14 @@ check(statsNoAuth.status === 403, "stats: ilman istuntoa → 403");
     "käännösehdotus: rivi näytetään vain, jos Translator-rajapinta on olemassa");
   check(!/\/translate|googleapis|deepl/i.test(ADMIN_HTML.slice(ADMIN_HTML.indexOf("trSuggestBtn"))),
     "käännösehdotus: ei palvelinpuolen tai ulkoista käännöspalvelua");
+  {
+    // Kielipaketin lataus vaatii tuoreen käyttäjän eleen: molemmat kääntäjät luodaan ennen ensimmäistä käännöstä.
+    const h0 = ADMIN_HTML.slice(ADMIN_HTML.indexOf('$("trSuggestBtn").addEventListener'));
+    const h = h0.slice(0, h0.indexOf('$("cancelBtn")'));
+    const luonti = h.search(/Promise\.all\([^;]*Translator\.create/), kaannos = h.indexOf(".translate(");
+    check(luonti >= 0 && kaannos > luonti && h.indexOf("Translator.create", kaannos) === -1,
+      "käännösehdotus: molemmat kääntäjät luodaan klikkauksessa ennen ensimmäistä käännöstä");
+  }
   const inline = ADMIN_HTML.slice(ADMIN_HTML.lastIndexOf("<script>") + 8, ADMIN_HTML.lastIndexOf("</script>"));
   let syntaxOk = true; try { new Function(inline); } catch { syntaxOk = false; }
   check(syntaxOk, "käännösehdotus: admin-sivun skripti jäsentyy");
