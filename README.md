@@ -1,5 +1,7 @@
 # Lahden bussiaikataulut
 
+Tämä repo on Reittarin lähdekoodi. Tuotteen sivu: https://reittari.fi/ ja https://savikurki.fi/palvelut/reittari/.
+
 Kevyt aikataulupalvelu Lahden seudun liikenteen (LSL) busseille. Yksi staattinen
 HTML-sivu ilman backendia ja build-vaihetta — kaikki data haetaan suoraan
 Digitransitin avoimesta Waltti-rajapinnasta, joten aikataulut pysyvät ajan
