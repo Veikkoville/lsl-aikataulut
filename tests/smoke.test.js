@@ -6498,7 +6498,7 @@ async function a11yPerus(page) {
         ? ok(`kaupungin näkymä (${tk}): työjonossa ${e.avoimet} uusittavaa (vanhentunut ${e.mu}, erääntyy ${e.eraantyy}, myöhässä ${e.myohassa}), ajan tasalla ${e.valmis}; rivit linkittävät pysäkkiin`)
         : fail(`kaupungin näkymä (${tk}): työjono eri kuin JSONista laskettu: ` + JSON.stringify({ odotus: e, sivu: tj }));
 
-      // CSV: ladattu tiedosto siepataan sivulla (ei levylle): BOM, 12 saraketta, rivi per näkyvä juliste.
+      // CSV: ladattu tiedosto siepataan sivulla (ei levylle): BOM, 13 saraketta, rivi per näkyvä juliste.
       const csv = await page.evaluate(async () => {
         const oCreate = URL.createObjectURL, oClick = HTMLAnchorElement.prototype.click;
         let blob = null, nimi = "";
@@ -6513,7 +6513,7 @@ async function a11yPerus(page) {
         return { nimi, bom: tavut[0] === 0xEF && tavut[1] === 0xBB && tavut[2] === 0xBF, rivit: rivit.length, sarakkeet: rivit[0].split(";").length, vuorot: rivit[0].includes("Tarkista linjojen vuorot") };
       });
       (csv && csv.bom && csv.sarakkeet === 13 && csv.vuorot && csv.rivit === e.avoimet + 1 && new RegExp(`^uusintapainatukset-${tk}-\\d{4}-\\d{2}-\\d{2}\\.csv$`).test(csv.nimi))
-        ? ok(`kaupungin näkymä (${tk}): uusintapainatuslistan CSV ${csv.rivit - 1} riviä, 12 saraketta, UTF-8 BOM (${csv.nimi})`)
+        ? ok(`kaupungin näkymä (${tk}): uusintapainatuslistan CSV ${csv.rivit - 1} riviä, 13 saraketta, UTF-8 BOM (${csv.nimi})`)
         : fail(`kaupungin näkymä (${tk}): CSV pielessä: ` + JSON.stringify({ odotus: e.avoimet, csv }));
 
       // Mitä palvelu esti = tulossa-pysäkit, joita ei ole jo merkitty vanhentuneiksi (ajojakso on oletusjakso).
