@@ -5742,6 +5742,12 @@ const STRINGS = {
     staffPostersWait: "Odota", seasonMissingNoDate: "Uusi kausi puuttuu vielä aikataulutiedoista.",
     seasonMissing: "Uusi kausi puuttuu vielä aikataulutiedoista. Viimeiset tiedossa olevat lähdöt ovat {date}.",
     seasonWait: "Odota uutta kautta ennen uusien julisteiden tulostamista.",
+    depsMissingOne: "Linjan {lines} vuoroja puuttuu aikataulutiedoista {date} jälkeen.",
+    depsMissing: "Linjojen {lines} vuoroja puuttuu aikataulutiedoista {date} jälkeen.",
+    depsMissingMany: "{n} linjan vuoroja puuttuu aikataulutiedoista {date} jälkeen.",
+    depsMissingCheck: "Tarkista, jatkuvatko vuorot, ennen kuin tulostat näiden linjojen julisteita. Tarkistettavia pysäkkejä: {n}.",
+    depsMissingShort: "Tarkista ennen tulostusta, jatkuvatko vuorot.",
+    staffPostersCheck: "Tarkista {n}", changesBadgeCheck: "tarkista vuorot: {lines}", changesSelectCheck: "Valitse tarkistettavat",
     staffPostersNoData: "Muutosvahtia ei ole vielä ajettu tälle kaupungille.", staffTileReprint: "Uusintapainatus",
     staffReprintN: "{n} seurannassa", staffReprintNone: "Ei seurannassa",
     staffReprintNoneDesc: "Merkitse painetut tulosteet, niin näet kun ne vanhenevat.", staffTileAlerts: "Häiriöt",
@@ -6712,6 +6718,12 @@ const STRINGS = {
     staffPostersWait: "Wait", seasonMissingNoDate: "The new season is not in the timetable data yet.",
     seasonMissing: "The new season is not in the timetable data yet. The last known departures are on {date}.",
     seasonWait: "Wait for the new season before printing new posters.",
+    depsMissingOne: "Departures on line {lines} are missing from the timetable data after {date}.",
+    depsMissing: "Departures on lines {lines} are missing from the timetable data after {date}.",
+    depsMissingMany: "Departures on {n} lines are missing from the timetable data after {date}.",
+    depsMissingCheck: "Check whether the services continue before printing posters for these lines. Stops to check: {n}.",
+    depsMissingShort: "Check whether they continue before printing.",
+    staffPostersCheck: "{n} to check", changesBadgeCheck: "check services: {lines}", changesSelectCheck: "Select those to check",
     staffPostersNoData: "The change watch has not run for this city yet.", staffTileReprint: "Reprint",
     staffReprintN: "{n} tracked", staffReprintNone: "Not tracked",
     staffReprintNoneDesc: "Mark your printed sheets to see when they go out of date.", staffTileAlerts: "Disruptions",
@@ -7665,6 +7677,12 @@ const STRINGS = {
     staffPostersWait: "Vänta", seasonMissingNoDate: "Den nya perioden saknas ännu i tidtabellsuppgifterna.",
     seasonMissing: "Den nya perioden saknas ännu i tidtabellsuppgifterna. De sista kända avgångarna är den {date}.",
     seasonWait: "Vänta på den nya perioden innan du skriver ut nya affischer.",
+    depsMissingOne: "Avgångar på linje {lines} saknas i tidtabellsuppgifterna efter den {date}.",
+    depsMissing: "Avgångar på linjerna {lines} saknas i tidtabellsuppgifterna efter den {date}.",
+    depsMissingMany: "Avgångar på {n} linjer saknas i tidtabellsuppgifterna efter den {date}.",
+    depsMissingCheck: "Kontrollera om turerna fortsätter innan du skriver ut affischer för dessa linjer. Hållplatser att kontrollera: {n}.",
+    depsMissingShort: "Kontrollera om turerna fortsätter innan du skriver ut.",
+    staffPostersCheck: "{n} att kontrollera", changesBadgeCheck: "kontrollera turerna: {lines}", changesSelectCheck: "Välj de som ska kontrolleras",
     staffPostersNoData: "Ändringsbevakningen har inte körts för staden ännu.", staffTileReprint: "Nytryck",
     staffReprintN: "{n} bevakas", staffReprintNone: "Bevakas inte",
     staffReprintNoneDesc: "Markera tryckta utskrifter så ser du när de blir föråldrade.", staffTileAlerts: "Störningar",
@@ -12906,11 +12924,22 @@ function kausiPuuttuuTeksti(y) {
   return (y.kausiLoppuu ? t("seasonMissing", { date: fmtDateLong(y.kausiLoppuu) }) : t("seasonMissingNoDate"))
     + (y.muuttunut ? "" : " " + t("seasonWait"));
 }
+// Osa vuoroista puuttuu aineistosta (yhteenveto.puuttuvat = [{ pvm, linjat }]): lause päivää kohden ja kehotus tarkistaa.
+// lyhyt = henkilöstön ruutu ja etusivu: linjojen määrä ja ensimmäinen päivä, luettelo on muutosvahdin välilehdellä.
+function puuttuvatVuorotTeksti(y, lyhyt = false) {
+  if (!y || !y.tarkista || !Array.isArray(y.puuttuvat) || !y.puuttuvat.length) return "";
+  const lista = xs => new Intl.ListFormat(lang === "fi" ? "fi" : lang === "sv" ? "sv" : "en-GB", { type: "conjunction" }).format(xs);
+  const lause = (xs, pvm, raja) => t(xs.length === 1 ? "depsMissingOne" : xs.length <= raja ? "depsMissing" : "depsMissingMany",
+    { n: xs.length, lines: lista(xs), date: fmtDateLong(pvm) });
+  if (lyhyt) return lause(y.puuttuvat.flatMap(x => x.linjat), y.puuttuvat[0].pvm, 1) + " " + t("depsMissingShort");
+  return y.puuttuvat.map(x => lause(x.linjat, x.pvm, 30)).join(" ") + " " + t("depsMissingCheck", { n: y.tarkista });
+}
 // Palauttaa { kind, date } tai null (ei tietoa → tulosteeseen ei väitetä mitään):
 //   until  = vahdin tuntema muutos, jota juliste ei vielä näytä: "Voimassa X asti. Aikataulu muuttuu Y."
 //   approx = sama, mutta vahti ei saanut tarkkaa päivää (voimaanTarkka false): "muuttuu viimeistään Y"
 //   shown  = muutos on julisteen omassa ikkunassa ja selitteessä: "Aikataulu muuttuu Y. Merkitty kirjaimella."
-//   known  = syötteestä puuttuu uusi kausi (yhteenveto.kausiPuuttuu): "Lähdöt ovat tiedossa X asti." (rivin tiedossa-päivä)
+//   known  = syötteestä puuttuu uusi kausi (yhteenveto.kausiPuuttuu) tai osa pysäkin vuoroista (rivi.puuttuvat): "Lähdöt ovat
+//            tiedossa X asti." (rivin tiedossa-päivä)
 //   ok     = vahti tarkisti pysäkin enintään 14 vrk sitten, eikä muutosta ole tiedossa
 async function stopValidityInfo(stopId, blocks, todayIso) {
   const today = todayIso || todayISO();
@@ -12925,8 +12954,8 @@ async function stopValidityInfo(stopId, blocks, todayIso) {
   if (shown.length) return { kind: "shown", date: isoOfNum(Math.min(...shown)) };
   const checked = String((watch && watch.ajettu) || "").slice(0, 10);
   const age = checked ? (new Date(today + "T12:00:00") - new Date(checked + "T12:00:00")) / 864e5 : Infinity;
-  // Puuttuvan kauden aikana ei luvata "voimassa toistaiseksi".
-  if (watch && watch.yhteenveto && watch.yhteenveto.kausiPuuttuu)
+  // Puuttuvan kauden tai puuttuvien vuorojen aikana ei luvata "voimassa toistaiseksi".
+  if ((watch && watch.yhteenveto && watch.yhteenveto.kausiPuuttuu) || (row && row.puuttuvat))
     return row && row.tiedossa >= today && age >= 0 && age <= 14 ? { kind: "known", date: row.tiedossa } : null;
   if (row && age >= 0 && age <= 14) return { kind: "ok", date: checked };
   return null;
@@ -13507,11 +13536,12 @@ async function viewStaff() {
     const c = j?.kaupungit?.[cityKey];
     if (!c) { put("stPosters", "–", t("staffPostersNoData")); return; }
     const el = document.getElementById("stPosters");
-    const kausi = kausiPuuttuuTeksti(c);
-    el?.classList.add(c.muuttunut ? "st-warn" : c.tulossa || kausi ? "st-soon" : "st-ok");
-    if (c.muuttunut) put("stPosters", t("staffPostersNow", { n: c.muuttunut }), [t("staffPostersNowDesc", { date: lyhyt(c.ajettu) }), kausi].filter(Boolean).join(" "));
+    const kausi = kausiPuuttuuTeksti(c), vuorot = puuttuvatVuorotTeksti(c, true);
+    el?.classList.add(c.muuttunut ? "st-warn" : c.tulossa || kausi || vuorot ? "st-soon" : "st-ok");
+    if (c.muuttunut) put("stPosters", t("staffPostersNow", { n: c.muuttunut }), [t("staffPostersNowDesc", { date: lyhyt(c.ajettu) }), kausi, vuorot].filter(Boolean).join(" "));
     else if (kausi) put("stPosters", t("staffPostersWait"), kausi);
-    else if (c.tulossa) put("stPosters", t("staffPostersSoon", { n: c.tulossa }), t("staffPostersSoonDesc", { date: lyhyt(c.voimaan) }));
+    else if (c.tulossa) put("stPosters", t("staffPostersSoon", { n: c.tulossa }), [t("staffPostersSoonDesc", { date: lyhyt(c.voimaan) }), vuorot].filter(Boolean).join(" "));
+    else if (vuorot) put("stPosters", t("staffPostersCheck", { n: c.tarkista }), vuorot);
     else put("stPosters", t("staffPostersOk"), t("staffPostersOkDesc", { date: lyhyt(c.ajettu) }));
   }).catch(() => put("stPosters", "–", t("staffPostersNoData")));
   loadAllAlerts().then(all => {
@@ -13552,13 +13582,13 @@ async function fillWatchHighlight() {
     const c = j.kaupungit?.[cityKey];
     if (!c || !document.getElementById("hlWatchDesc")) return;
     const d = fmtDateLong((c.ajettu || "").slice(0, 10));
-    const kausi = kausiPuuttuuTeksti(c);
+    const kausi = kausiPuuttuuTeksti(c) || (c.tulossa ? "" : puuttuvatVuorotTeksti(c, true));
     el.textContent = c.muuttunut ? t("heroHlWatchNow", { n: c.muuttunut })
       : kausi ? kausi
       : c.tulossa ? t("heroHlWatchSoon", { n: c.tulossa, date: c.voimaan ? fmtDateLong(c.voimaan) : "" })
       : t("heroHlWatchOk", { date: d });
     // Sama tieto etusivun lukuriviin (ilme 25.9.2026): luku + selite, ei erillistä hakua.
-    // Puuttuvan kauden aikana "0 vanhentunutta" olisi harhaanjohtava, joten luku jää pois.
+    // Puuttuvan kauden tai puuttuvien vuorojen aikana "0 vanhentunutta" olisi harhaanjohtava, joten luku jää pois.
     const fw = document.getElementById("hpFactWatch");
     if (fw && (c.muuttunut || !kausi)) {
       fw.querySelector("b").textContent = String(c.muuttunut || c.tulossa || 0);
@@ -17627,7 +17657,7 @@ function bindChangesTab() {
       if (!r.ok) { sum.textContent = t("changesNone"); return; }
       const j = await r.json();
       rows = (j.pysakit || []).slice().sort((a, b) =>
-        (b.muuttunut - a.muuttunut) || (b.tulossa - a.tulossa) || a.name.localeCompare(b.name, "fi"));
+        (b.muuttunut - a.muuttunut) || (b.tulossa - a.tulossa) || (!!b.puuttuvat - !!a.puuttuvat) || a.name.localeCompare(b.name, "fi"));
       const goneBox = document.getElementById("chgGone");
       if (goneBox) goneBox.innerHTML = poistuneetHtml(j.poistuneet);
       const y = j.yhteenveto || {};
@@ -17637,14 +17667,15 @@ function bindChangesTab() {
         eff: y.voimaan ? t("changesEffective", { date: fmtDateLong(y.voimaan) }) : "",
         week: ["near", "near2", "far", "far2"].map(k => y.poikkeusviikot?.[k]?.n
           ? t("changesWeek", { date: fmtDateLong(y.poikkeusviikot[k].pvm), n: y.poikkeusviikot[k].n }) : "").join("") })
-        + (y.kausiPuuttuu ? " " + kausiPuuttuuTeksti(y) : "");
+        + [kausiPuuttuuTeksti(y), puuttuvatVuorotTeksti(y)].filter(Boolean).map(x => " " + x).join("");
+      document.getElementById("chgSelCheck").hidden = !y.tarkista;
       const soonDate = y.voimaan ? fmtDateLong(y.voimaan) : "";
       list.innerHTML = rows.map(s => `<li><label class="item" style="cursor:pointer;align-items:center">
-          <input type="checkbox" class="chgCb" value="${esc(s.id)}" data-now="${s.muuttunut ? 1 : 0}" data-soon="${s.tulossa ? 1 : 0}"
+          <input type="checkbox" class="chgCb" value="${esc(s.id)}" data-now="${s.muuttunut ? 1 : 0}" data-soon="${s.tulossa ? 1 : 0}" data-check="${s.puuttuvat ? 1 : 0}"
                  style="width:1.4rem;height:1.4rem;flex:none">
           <span>${esc(s.name)} <span class="muted">${esc(s.code || "")}</span></span>
           <span class="muted">${(s.lines || []).map(esc).join(", ")}</span>
-          <span class="muted">${s.muuttunut ? `<span class="badge">${t("changesBadgeNow")}</span> ` : ""}${s.tulossa ? `<span class="badge">${t("changesBadgeSoon", { date: soonDate })}</span> ` : ""}${s.poikkeus ? `${t("changesBadgeWeek")} ` : ""}${t("changesDeps", { n: s.depsNear })}</span></label></li>`).join("");
+          <span class="muted">${s.muuttunut ? `<span class="badge">${t("changesBadgeNow")}</span> ` : ""}${s.tulossa ? `<span class="badge">${t("changesBadgeSoon", { date: soonDate })}</span> ` : ""}${s.puuttuvat ? `<span class="badge">${esc(t("changesBadgeCheck", { lines: s.puuttuvat.join(", ") }))}</span> ` : ""}${s.poikkeus ? `${t("changesBadgeWeek")} ` : ""}${t("changesDeps", { n: s.depsNear })}</span></label></li>`).join("");
     } catch (e) { sum.textContent = t("changesNone"); }
   })();
   document.getElementById("chgFilter").addEventListener("input", e => {
@@ -17655,6 +17686,7 @@ function bindChangesTab() {
     on => on.length === 1 ? t("selectedStopOne") : t("selectedStops", { n: on.length }));
   document.getElementById("chgSelNow").addEventListener("click", () => { cbs().forEach(c => { c.checked = c.dataset.now === "1"; }); summary(); });
   document.getElementById("chgSelSoon").addEventListener("click", () => { cbs().forEach(c => { c.checked = c.dataset.soon === "1"; }); summary(); });
+  document.getElementById("chgSelCheck").addEventListener("click", () => { cbs().forEach(c => { c.checked = c.dataset.check === "1"; }); summary(); });
   document.getElementById("chgSelNone").addEventListener("click", () => { cbs().forEach(c => { c.checked = false; }); summary(); });
   document.getElementById("chgGo").addEventListener("click", async () => {
     const ids = new Set(cbs().filter(c => c.checked).map(c => c.value));
@@ -27099,6 +27131,7 @@ async function viewPrintCenter(tab, query) {
           <input type="search" id="chgFilter" placeholder="${t("routeFilterPlaceholder")}" aria-label="${t("routeFilterAria")}">
           <button type="button" id="chgSelNow" class="linkish">${t("changesSelectNow")}</button>
           <button type="button" id="chgSelSoon" class="linkish">${t("changesSelectSoon")}</button>
+          <button type="button" id="chgSelCheck" class="linkish" hidden>${t("changesSelectCheck")}</button>
           <button type="button" id="chgSelNone" class="linkish">${t("changesSelectNone")}</button>
         </div>
         <p><label class="dtopt"><input type="checkbox" id="chgCompactCb"${CONFIG.posterCompact !== false ? " checked" : ""}> ${t("posterCompactOpt")}</label></p>

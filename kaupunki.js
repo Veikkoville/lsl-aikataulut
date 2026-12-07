@@ -95,8 +95,8 @@
       const kv = p.tulossa ? (oma ? p.voimaan : voimaan) : null, kt = oma ? !!p.voimaanTarkka : tarkka;
       const k = {
         id: lyhyt(p.id), gtfsId: String(p.id), nimi: p.name || '', tunnus: p.code || '', linjat,
-        otsikko: `${p.name || ''}${p.code && p.code !== lyhyt(p.id) ? ` (${p.code})` : ''}${l}${poikkeusPvm ? `; poikkeusviikko ${fiLyhyt(poikkeusPvm)}` : ''}`,
-        saapui: ajo, kasittelija: '', muuttunut: !!p.muuttunut, tulossa: !!p.tulossa, poikkeus: p.poikkeus || '', poikkeusPvm,
+        otsikko: `${p.name || ''}${p.code && p.code !== lyhyt(p.id) ? ` (${p.code})` : ''}${l}${poikkeusPvm ? `; poikkeusviikko ${fiLyhyt(poikkeusPvm)}` : ''}${p.puuttuvat ? `; tarkista vuorot: ${p.puuttuvat.join(', ')}` : ''}`,
+        saapui: ajo, kasittelija: '', muuttunut: !!p.muuttunut, tulossa: !!p.tulossa, poikkeus: p.poikkeus || '', poikkeusPvm, puuttuvat: p.puuttuvat || [],
         voimaan: kv, voimaanTarkka: kt, depsNear: Number(p.depsNear) || 0, depsFar: Number(p.depsFar) || 0,
         maarapaiva: null, valmistui: null, keskeytetty: false, huomautus: '',
       };
@@ -131,6 +131,7 @@
       n, muuttunut, tulossa, valmis, molemmat: K.filter(k => k.muuttunut && k.tulossa).length,
       ennakko: K.filter(k => k.tulossa && !k.muuttunut).length,
       poikkeus: K.filter(k => k.poikkeus).length, uusinnat: n - valmis,
+      tarkista: K.filter(k => k.puuttuvat.length).length, puuttuvat: y.puuttuvat || [],
     };
   }
 
@@ -196,7 +197,7 @@
         ['MV-2', 'Lähdöksi ei lasketa pysähdystä, jossa vain jätetään matkustajia, eikä vuoron viimeistä pysäkkiä, samoin kuin julisteessa.'],
         ['MV-3', 'Nykytila mitataan kahdelta peräkkäiseltä viikolta (ensi viikko ja sitä seuraava). Tila on vakaa, kun viikot ovat samat. Jos viikot eroavat, nykytila on se viikko, joka vastaa edellisen viikkoajon nykytilaa; toinen on poikkeusviikko tai muutoksen alku.'],
         ['MV-4', 'Yhden viikon poikkeama, esimerkiksi syysloma, tai joululoma (viikot, joiden tiistai on 21.12.-6.1.) on poikkeusviikko eikä muutos: juliste säilyy, eikä sitä tulosteta uudelleen. Poikkeusviikoksi nimetään se viikko, joka eroaa nykytilasta.'],
-        ['MV-5', 'Muutos on tulossa, kun vakaa tila 5-6 viikon päästä eroaa vakaasta nykytilasta. Jos uusi kausi puuttuu vielä aikatauluaineistosta, tyhjät viikot eivät ole muutos, ja näkymä kertoo, mihin asti lähdöt ovat tiedossa.'],
+        ['MV-5', 'Muutos on tulossa, kun vakaa tila 5-6 viikon päästä eroaa vakaasta nykytilasta. Jos uusi kausi puuttuu vielä aikatauluaineistosta, tyhjät viikot eivät ole muutos, ja näkymä kertoo, mihin asti lähdöt ovat tiedossa. Jos vain osa vuoroista puuttuu (koko linja tai kevään kouluvuorot) eikä tilalle tule uusia, pysäkki on tarkistettava eikä muuttuva 28 päivän ajan vuorojen viimeisestä ajopäivästä.'],
         ['MV-6', 'Juliste on vanhentunut, kun vakaa nykytila eroaa edellisen viikkoajon nykytilasta.'],
         ['MV-7', 'Voimaantulopäivä lasketaan jokaiselle muuttuvalle pysäkille: ensin viikko (ensimmäinen tiistaiviikko, jonka aikataulu on sama kuin vakaa uusi tila) ja sitten päivä (ensimmäinen päivä, jonka lähdöt eroavat samasta viikonpäivästä viikkoa aiemmin ja ovat samat kuin viikkoa myöhemmin). Jos päivää ei saada, näytetään viikon tiistai arviona. Kaupungin päivä on aikaisin pysäkkikohtainen päivä.'],
         ['MV-8', 'Pysäkki, jolla ei ole lähtöjä kummallakaan tarkastelujaksolla, ei tarvitse julistetta, eikä se ole mukana luvuissa.'],
@@ -221,6 +222,7 @@
           { otsikko: 'Muutos tulossa', arvo: k => (k.tulossa ? 'kyllä' : '') },
           { otsikko: 'Voimaan', arvo: k => k.voimaan, tyyppi: 'pvm' },
           { otsikko: 'Poikkeusviikko', arvo: k => k.poikkeusPvm, tyyppi: 'pvm' },
+          { otsikko: 'Tarkista linjojen vuorot', arvo: k => k.puuttuvat.join(', ') },
           { otsikko: 'Lähtöjä nyt (ti, la, su)', arvo: k => k.depsNear, tyyppi: 'luku' },
           { otsikko: 'Lähtöjä 5 viikon päästä (ti, la, su)', arvo: k => k.depsFar, tyyppi: 'luku' },
           { otsikko: 'Muutosvahti ajettu', arvo: k => k.saapui, tyyppi: 'pvm' },
@@ -291,7 +293,7 @@
         .sort((a, b) => (TILA_JARJ[a.laskettu.tila] - TILA_JARJ[b.laskettu.tila]) || a.nimi.localeCompare(b.nimi, 'fi') || a.id.localeCompare(b.id, 'fi', { numeric: true }));
       const poikkeus = L.pv.length ? ` Poikkeusviikko ${L.pv.map(w => `${fiLyhyt(w.pvm)}: ${luku(w.n)} pysäkkiä`).join(', ')}. Yhden viikon poikkeama ei muuta julistetta, eikä sitä tulosteta uudelleen.` : '';
       sar.innerHTML = `<section data-kn="tila"><${ot}>Julisteiden tila</${ot}>
-          <p>Muutosvahti tarkisti ${luku(L.n)} pysäkkiä ${h(fiVk(L.ajo))}${L.edellinen ? ` (edellinen ${h(fi(L.edellinen))})` : ''}. Ajan tasalla tänään ${kpl(L.ajanTasalla)} (${pros(L.n ? L.ajanTasalla / L.n : null)}). Vanhentuneita ${luku(L.muuttunut)}${L.muuttunut ? ': uusi juliste tarvitaan nyt' : ''}. Muutos tulossa ${luku(L.tulossa)}${L.tulossa && L.voimaan ? `, voimaan ${h(voimaanTeksti(L.voimaan, L.voimaanTarkka))}` : ''}.${h(poikkeus)}</p>
+          <p>${L.tarkista ? `Tarkistettavia pysäkkejä ${luku(L.tarkista)}: aikatauluaineistosta puuttuu vuoroja ${h(L.puuttuvat.map(x => `${fi(x.pvm)} jälkeen (${x.linjat.length === 1 ? 'linja' : 'linjat'} ${x.linjat.join(', ')})`).join(' ja '))}. ` : ''}Muutosvahti tarkisti ${luku(L.n)} pysäkkiä ${h(fiVk(L.ajo))}${L.edellinen ? ` (edellinen ${h(fi(L.edellinen))})` : ''}. Ajan tasalla tänään ${kpl(L.ajanTasalla)} (${pros(L.n ? L.ajanTasalla / L.n : null)}). Vanhentuneita ${luku(L.muuttunut)}${L.muuttunut ? ': uusi juliste tarvitaan nyt' : ''}. Muutos tulossa ${luku(L.tulossa)}${L.tulossa && L.voimaan ? `, voimaan ${h(voimaanTeksti(L.voimaan, L.voimaanTarkka))}` : ''}.${h(poikkeus)}</p>
           <${ot}>Mitä palvelu esti</${ot}>
           <p data-kn="esti" data-arvo="${ennakko}">${ennakko ? `${kpl(ennakko)} nostettiin uusintapainatukseen ennen kuin vanha aikataulu jäi pysäkille${L.voimaan ? ` (muutos ${h(voimaanTeksti(L.voimaan, L.voimaanTarkka, fi))})` : ''}.` : 'Jaksolla ei ollut tulevia muutoksia, jotka muutosvahti olisi nostanut etukäteen.'}</p></section>
         <section data-kn="uusinnat"><${ot}>Uusintapainatuslista ${h(fi(L.ajo))}</${ot}>
@@ -340,6 +342,7 @@
           <p class="muted">${h(t('cvSub', { date: fmtDateLong(L.ajo) }))}</p>
           ${lang !== 'fi' ? `<p class="kn-kieli">${h(t('cvFiOnly'))}</p>` : ''}
           ${kausiPuuttuuTeksti(d.yhteenveto) ? `<p class="kn-kieli" data-kn="kausi">${h(kausiPuuttuuTeksti(d.yhteenveto))}</p>` : ''}
+          ${puuttuvatVuorotTeksti(d.yhteenveto) ? `<p class="kn-kieli" data-kn="vuorot">${h(puuttuvatVuorotTeksti(d.yhteenveto))}</p>` : ''}
           <details class="kn-tilat"><summary>${h(t('cvStatesH'))}</summary>
             <ul>${['cvStValmis', 'cvStPuute', 'cvStEraantyy', 'cvStMyoh', 'cvStUusi', 'cvStPoikkeus'].map(tila).join('')}</ul></details>
           <p class="kn-linkki"><a href="#/tulosteet/muutokset">${h(t('cvToWatch'))}</a></p>

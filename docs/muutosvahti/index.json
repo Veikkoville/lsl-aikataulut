@@ -1,12 +1,30 @@
 {
  "kaupungit": {
   "vaasa": {
-   "ajettu": "2026-12-06T03:56:25.764Z",
+   "ajettu": "2026-12-07T07:14:30.633Z",
    "pysakkeja": 554,
-   "tulossa": 505,
+   "tulossa": 458,
    "muuttunut": 0,
    "poikkeus": 475,
-   "voimaan": "2026-12-22"
+   "voimaan": "2027-01-02",
+   "tarkista": 230,
+   "puuttuvat": [
+    {
+     "pvm": "2026-12-21",
+     "linjat": [
+      "11",
+      "12",
+      "14"
+     ]
+    },
+    {
+     "pvm": "2026-12-31",
+     "linjat": [
+      "44",
+      "Pali 6"
+     ]
+    }
+   ]
   },
   "lahti": {
    "ajettu": "2026-12-06T03:30:56.746Z",
@@ -17,12 +35,32 @@
    "voimaan": "2026-12-21"
   },
   "kuopio": {
-   "ajettu": "2026-12-06T03:38:09.145Z",
+   "ajettu": "2026-12-07T07:09:53.300Z",
    "pysakkeja": 1879,
-   "tulossa": 225,
+   "tulossa": 0,
    "muuttunut": 0,
    "poikkeus": 0,
-   "voimaan": "2026-12-23"
+   "voimaan": null,
+   "tarkista": 225,
+   "puuttuvat": [
+    {
+     "pvm": "2026-12-22",
+     "linjat": [
+      "82K",
+      "83",
+      "84",
+      "85",
+      "86"
+     ]
+    },
+    {
+     "pvm": "2027-01-05",
+     "linjat": [
+      "81",
+      "82"
+     ]
+    }
+   ]
   },
   "salo": {
    "ajettu": "2026-12-07T06:11:09.706Z",
@@ -77,20 +115,58 @@
    "voimaan": null
   },
   "hameenlinna": {
-   "ajettu": "2026-12-06T04:19:06.199Z",
+   "ajettu": "2026-12-07T07:17:16.925Z",
    "pysakkeja": 1351,
    "tulossa": 126,
-   "muuttunut": 60,
+   "muuttunut": 59,
    "poikkeus": 22,
-   "voimaan": "2027-01-11"
+   "voimaan": "2027-01-11",
+   "tarkista": 79,
+   "puuttuvat": [
+    {
+     "pvm": "2027-01-08",
+     "linjat": [
+      "1K"
+     ]
+    }
+   ]
   },
   "joensuu": {
-   "ajettu": "2026-12-06T04:30:01.246Z",
+   "ajettu": "2026-12-07T07:22:18.156Z",
    "pysakkeja": 1599,
-   "tulossa": 726,
-   "muuttunut": 10,
+   "tulossa": 10,
+   "muuttunut": 0,
    "poikkeus": 20,
-   "voimaan": "2026-12-23"
+   "voimaan": "2027-01-08",
+   "tarkista": 716,
+   "puuttuvat": [
+    {
+     "pvm": "2026-12-22",
+     "linjat": [
+      "4",
+      "9",
+      "11",
+      "12",
+      "101",
+      "102",
+      "112",
+      "114",
+      "122",
+      "124",
+      "127",
+      "131",
+      "201",
+      "202",
+      "203",
+      "206",
+      "207",
+      "211",
+      "212",
+      "214",
+      "215"
+     ]
+    }
+   ]
   },
   "jyvaskyla": {
    "ajettu": "2026-12-06T04:36:16.173Z",
@@ -149,5 +225,5 @@
    "voimaan": null
   }
  },
- "ajettu": "2026-12-06T05:03:55.524Z"
+ "ajettu": "2026-12-07T07:22:18.156Z"
 }
