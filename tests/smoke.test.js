@@ -1327,6 +1327,12 @@ async function a11yPerus(page) {
           W([{ id: "X:1", tulossa: true, voimaan: iso(-1), voimaanTarkka: true }]); r.mennyt = k(await stopValidityInfo("X:1", B([]), T));
           W([{ id: "X:1", tulossa: false }], iso(-30)); r.vanha = k(await stopValidityInfo("X:1", B([]), T));
           changeWatchPromise = Promise.resolve(null); r.eiVahtia = k(await stopValidityInfo("X:1", B([]), T));
+          // Uusi kausi puuttuu syötteestä (Salo ja Kotka 12/2026): ei "voimassa toistaiseksi" vaan viimeinen tunnettu lähtöpäivä.
+          const K = row => { changeWatchPromise = Promise.resolve({ ajettu: T + "T09:00:00.000Z", yhteenveto: { kausiPuuttuu: true, kausiLoppuu: oma }, pysakit: [row] }); };
+          K({ id: "X:1", tulossa: false, tiedossa: oma }); r.kausi = k(await stopValidityInfo("X:1", B([]), T));
+          K({ id: "X:1", tulossa: false }); r.kausiEiPaivaa = k(await stopValidityInfo("X:1", B([]), T));
+          const kv = { kind: "known", date: oma }, kd = fmtDateLong(oma);
+          r.kausiTekstit = stopValidityHtml(kv).includes(t("validKnownUntil", { date: kd })) && pocketValidityHtml(kv, "X").includes(t("pocketStopKnown", { stop: "X", date: kd }));
           // Koko tulostepolku: vahti tuntee tulostettavan pysäkin muutoksen.
           const orig = stopValidityInfo;
           stopValidityInfo = async (s, b, d) => { W([{ id: s, tulossa: true, voimaan: muutos, voimaanTarkka: true }]); return orig(s, b, d); };
@@ -1345,7 +1351,7 @@ async function a11yPerus(page) {
         const vr = vd.r || {};
         (!vd.puuttuu && vr.until === "until:" + vd.muutos && vr.approx === "approx:" + vd.arvio && vr.shownVahti === "shown:" + vd.oma
           && vr.shownOma === "shown:" + vd.oma && vr.ok === "ok:" + vd.T && vr.eiRivia === null && vr.mennyt === "ok:" + vd.T
-          && vr.vanha === null && vr.eiVahtia === null)
+          && vr.vanha === null && vr.eiVahtia === null && vr.kausi === "known:" + vd.oma && vr.kausiEiPaivaa === null && vr.kausiTekstit === true)
           ? ok("palvelutiski: voimassaolon päättely (vahdin muutos, arvio, julisteen oma jakso, toistaiseksi, ei tietoa) oikein")
           : fail("palvelutiski: voimassaolon päättely: " + JSON.stringify(vd));
         (vd.kpl === 1 && vd.laji === "until" && vd.teksti.includes(vd.odMuutos) && vd.teksti.includes(vd.odAsti))
@@ -6253,6 +6259,32 @@ async function a11yPerus(page) {
   (staff.ruudut === 4 && staff.arvot.every(v => v && v !== "…") && staff.rivit >= 5 && staff.valikko === "tilanne")
     ? ok(`henkilöstö (Lappeenranta): ${staff.ruudut} tilaruutua täynnä (${staff.arvot.join(" / ")}), ${staff.rivit} toimintoa`)
     : fail("henkilöstö: tilanne-näkymä vajaa: " + JSON.stringify(staff));
+  // Puuttuva kausi (Salo 6.12.2026: 859/859 "muuttuu", "Tulosta uudet julisteet etukäteen"): ruutu ja etusivun nosto eivät kehota
+  // tulostamaan eivätkä näytä vihreää. Synteettinen yhteenveto, jottei tulos riipu viikon ajosta; fetch palautetaan lopuksi.
+  const kausi = await page.evaluate(async () => {
+    const orig = window.fetch, tulos = {};
+    const loppuu = "2031-12-31", teksti = t("seasonMissing", { date: fmtDateLong(loppuu) });
+    const kaupunki = { ajettu: "2031-12-07T06:00:00.000Z", pysakkeja: 100, tulossa: 0, muuttunut: 0, poikkeus: 0, voimaan: null };
+    const aja = async c => {
+      window.fetch = (u, o) => (String(u).includes("docs/muutosvahti/index.json")
+        ? Promise.resolve(new Response(JSON.stringify({ kaupungit: { [cityKey]: c } }), { status: 200 })) : orig.call(window, u, o));
+      await viewStaff();
+      for (let i = 0; i < 100 && (document.querySelector("#stPosters .st-v")?.textContent || "…") === "…"; i++) await new Promise(r => setTimeout(r, 50));
+      const el = document.getElementById("stPosters");
+      return { luokat: el.className, arvo: el.querySelector(".st-v").textContent, selite: el.querySelector(".st-d").textContent };
+    };
+    try {
+      tulos.puuttuu = await aja({ ...kaupunki, kausiPuuttuu: true, kausiLoppuu: loppuu });
+      tulos.muuttunut = await aja({ ...kaupunki, muuttunut: 5, kausiPuuttuu: true, kausiLoppuu: loppuu });
+      tulos.normaali = await aja(kaupunki);
+    } finally { window.fetch = orig; }
+    return { ...tulos, teksti, kehotus: t("seasonWait"), odota: t("staffPostersWait"), ok: t("staffPostersOk") };
+  });
+  (kausi.puuttuu.selite === kausi.teksti + " " + kausi.kehotus && kausi.puuttuu.arvo === kausi.odota && !/st-ok/.test(kausi.puuttuu.luokat)
+    && kausi.muuttunut.selite.endsWith(kausi.teksti) && /5/.test(kausi.muuttunut.arvo) && /st-warn/.test(kausi.muuttunut.luokat)
+    && kausi.normaali.arvo === kausi.ok && /st-ok/.test(kausi.normaali.luokat) && !kausi.normaali.selite.includes(kausi.teksti))
+    ? ok(`henkilöstö: puuttuva kausi näkyy odotuksena, ei tulostuskehotuksena ("${kausi.puuttuu.arvo}")`)
+    : fail("henkilöstö: puuttuvan kauden tila väärin: " + JSON.stringify(kausi));
   // Kaikkien linjojen vihko (täysauditointi 27.9.2026): (1) SaiPan ottelubussit (CONFIG.eventLines) näkyivät
   // viikoittaisina "To"/"La"-vuoroina, vaikka ne ajetaan vain ottelupäivinä: niitä ei tarjota tulosteille.
   // (2) Silmukkalinjan 120 molemmat suunnat saivat saman otsikon "Joutseno linja-autoasema → Joutseno

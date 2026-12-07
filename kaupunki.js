@@ -195,8 +195,8 @@
         ['MV-1', 'Julisteen sisältö on pysäkin lähdöt (linja, määränpää ja lähtöaika) edustavana tiistaina, lauantaina ja sunnuntaina. Tiistai valitaan, koska maanantai ja perjantai poikkeavat useimmin muista arkipäivistä.'],
         ['MV-2', 'Lähdöksi ei lasketa pysähdystä, jossa vain jätetään matkustajia, eikä vuoron viimeistä pysäkkiä, samoin kuin julisteessa.'],
         ['MV-3', 'Nykytila mitataan kahdelta peräkkäiseltä viikolta (ensi viikko ja sitä seuraava). Tila on vakaa, kun viikot ovat samat. Jos viikot eroavat, nykytila on se viikko, joka vastaa edellisen viikkoajon nykytilaa; toinen on poikkeusviikko tai muutoksen alku.'],
-        ['MV-4', 'Yhden viikon poikkeama, esimerkiksi syysloma, on poikkeusviikko eikä muutos: juliste säilyy, eikä sitä tulosteta uudelleen. Poikkeusviikoksi nimetään se viikko, joka eroaa nykytilasta.'],
-        ['MV-5', 'Muutos on tulossa, kun vakaa tila 5-6 viikon päästä eroaa vakaasta nykytilasta.'],
+        ['MV-4', 'Yhden viikon poikkeama, esimerkiksi syysloma, tai joululoma (viikot, joiden tiistai on 21.12.-6.1.) on poikkeusviikko eikä muutos: juliste säilyy, eikä sitä tulosteta uudelleen. Poikkeusviikoksi nimetään se viikko, joka eroaa nykytilasta.'],
+        ['MV-5', 'Muutos on tulossa, kun vakaa tila 5-6 viikon päästä eroaa vakaasta nykytilasta. Jos uusi kausi puuttuu vielä aikatauluaineistosta, tyhjät viikot eivät ole muutos, ja näkymä kertoo, mihin asti lähdöt ovat tiedossa.'],
         ['MV-6', 'Juliste on vanhentunut, kun vakaa nykytila eroaa edellisen viikkoajon nykytilasta.'],
         ['MV-7', 'Voimaantulopäivä lasketaan jokaiselle muuttuvalle pysäkille: ensin viikko (ensimmäinen tiistaiviikko, jonka aikataulu on sama kuin vakaa uusi tila) ja sitten päivä (ensimmäinen päivä, jonka lähdöt eroavat samasta viikonpäivästä viikkoa aiemmin ja ovat samat kuin viikkoa myöhemmin). Jos päivää ei saada, näytetään viikon tiistai arviona. Kaupungin päivä on aikaisin pysäkkikohtainen päivä.'],
         ['MV-8', 'Pysäkki, jolla ei ole lähtöjä kummallakaan tarkastelujaksolla, ei tarvitse julistetta, eikä se ole mukana luvuissa.'],
@@ -339,6 +339,7 @@
           <h1 id="knOtsikko">${h(t('cvH'))}</h1>
           <p class="muted">${h(t('cvSub', { date: fmtDateLong(L.ajo) }))}</p>
           ${lang !== 'fi' ? `<p class="kn-kieli">${h(t('cvFiOnly'))}</p>` : ''}
+          ${kausiPuuttuuTeksti(d.yhteenveto) ? `<p class="kn-kieli" data-kn="kausi">${h(kausiPuuttuuTeksti(d.yhteenveto))}</p>` : ''}
           <details class="kn-tilat"><summary>${h(t('cvStatesH'))}</summary>
             <ul>${['cvStValmis', 'cvStPuute', 'cvStEraantyy', 'cvStMyoh', 'cvStUusi', 'cvStPoikkeus'].map(tila).join('')}</ul></details>
           <p class="kn-linkki"><a href="#/tulosteet/muutokset">${h(t('cvToWatch'))}</a></p>

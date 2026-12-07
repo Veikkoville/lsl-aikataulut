@@ -25,12 +25,14 @@
    "voimaan": "2026-12-23"
   },
   "salo": {
-   "ajettu": "2026-12-06T03:47:47.860Z",
+   "ajettu": "2026-12-07T06:11:09.706Z",
    "pysakkeja": 859,
-   "tulossa": 859,
+   "tulossa": 0,
    "muuttunut": 0,
    "poikkeus": 18,
-   "voimaan": "2026-12-23"
+   "voimaan": null,
+   "kausiPuuttuu": true,
+   "kausiLoppuu": "2026-12-31"
   },
   "kajaani": {
    "ajettu": "2026-12-06T03:50:14.864Z",
@@ -41,12 +43,14 @@
    "voimaan": null
   },
   "kotka": {
-   "ajettu": "2026-12-06T04:06:48.184Z",
-   "pysakkeja": 802,
-   "tulossa": 802,
-   "muuttunut": 346,
-   "poikkeus": 499,
-   "voimaan": "2026-12-21"
+   "ajettu": "2026-12-07T06:18:17.269Z",
+   "pysakkeja": 967,
+   "tulossa": 0,
+   "muuttunut": 258,
+   "poikkeus": 663,
+   "voimaan": null,
+   "kausiPuuttuu": true,
+   "kausiLoppuu": "2027-01-06"
   },
   "raasepori": {
    "ajettu": "2026-12-06T04:08:05.505Z",
