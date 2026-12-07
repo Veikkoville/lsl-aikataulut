@@ -1,8 +1,13 @@
-// Muutosvahdin luokittelun yksikkötestit (ei verkkoa): lähiviikkojen tulkinta, pysäkin muutospäivä ja
-// aluerajatun kaupungin (areaScoped) pysäkkijoukko.
+// Muutosvahdin luokittelun yksikkötestit (ei verkkoa): lähiviikkojen tulkinta, pysäkin muutospäivä,
+// aluerajatun kaupungin (areaScoped) pysäkkijoukko ja peräkkäiset viikkoajot kuvitteellisella syötteellä.
 // Ajo: node tests/muutosvahti-luokittelu.test.js   (osa npm testiä)
+const fs = require("fs"), path = require("path");
+// Ketjutestin raportit väliaikaiseen kansioon ilman taukoja; asetettava ennen vahdin lataamista.
+Object.assign(process.env, { OUT_DIR: fs.mkdtempSync(path.join(require("os").tmpdir(), "muutosvahti-")), QUERY_GAP_MS: "0" });
 const { classifyNear, firstChangeDay, addDays, areaSelection, inMunicipality, extractConfigs,
-  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit, massaTunnusvaihdos } = require("./muutosvahti.js");
+  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit, massaTunnusvaihdos,
+  jouluviikko, viikkoEnnenJoulua, puuttuvaKausi, nykytila, lahtojoukko, lomapaiva, puuttuvatVuorot, merkintaVoimassa,
+  runCity } = require("./muutosvahti.js");
 
 let ok = 0, fail = 0;
 function tarkista(nimi, saatu, odotettu) {
@@ -179,6 +184,8 @@ tarkista("Poistuneet: 27 vrk sitten poistunut säilyy alkuperäisellä päiväll
   [["C", "2026-10-26T06:00:00.000Z"]]);
 tarkista("Poistuneet: edellinen raportti puuttuu -> tyhjä lista", poistuneetPysakit(null, [rivi("A", "Alku")], AJO), []);
 tarkista("Poistuneet: vanha raportti ilman poistuneet-kenttää ei kaada", poistuneetPysakit({ pysakit: [rivi("A", "Alku")] }, [], AJO).length, 1);
+tarkista("Poistuneet: pysäkki, jolla oli edellisessä raportissa vain kaukoviikon lähtöjä -> ei listalla",
+  poistuneetPysakit({ pysakit: [{ ...rivi("A", "Alku"), depsNear: 0 }, { ...rivi("B", "Beeta"), depsNear: 3 }] }, [], AJO).map(r => r.id), ["B"]);
 // Syötteen tunnusvaihdos (MATKA 1.12.2026): sama nimi, koodi ja linjat uudella tunnuksella ei ole poistuma.
 tarkista("Poistuneet: tunnusvaihdos (MATKA:358159 -> MATKA:FSR:Quay:22917) -> ei listalla",
   poistuneetPysakit({ pysakit: [rivi("MATKA:358159", "Inkoo"), rivi("MATKA:1", "Alku")] },
@@ -205,5 +212,177 @@ tarkista("Tunnusvaihdos: 5/12 katosi ja 5 uutta (alle puolet) -> ei massavaihdos
 tarkista("Tunnusvaihdos: alle 10 pysäkin raportti -> ei massavaihdosta",
   massaTunnusvaihdos({ pysakit: vanhat12.slice(0, 9) }, uudet12.slice(0, 9)), null);
 
-console.log(`\nmuutosvahdin luokittelu: ${ok} OK, ${fail} FAIL`);
-process.exit(fail ? 1 : 0);
+// --- Puuttuva kausi (ajo 6.12.2026: Salo 859/859 ja Kotka 802/802 "tulossa", Kotkassa 178 väärää poistumaa) ---
+tarkista("Kausi puuttuu: W5 ja W6 tyhjiä koko kaupungissa (Salo) -> W5 alkaen", puuttuvaKausi([859, 859, 0, 0], 859), 2);
+tarkista("Kausi puuttuu: vain W6 tyhjä (Kotka 29.11.) -> W6", puuttuvaKausi([977, 977, 700, 0], 977), 3);
+tarkista("Kausi puuttuu: koko syöte tyhjä -> W1", puuttuvaKausi([0, 0, 0, 0], 859), 0);
+tarkista("Kausi ei puutu: yhdelläkin pysäkillä kaukolähtöjä", puuttuvaKausi([859, 859, 0, 1], 859), -1);
+tarkista("Kausi ei puutu: kaikilla viikoilla lähtöjä", puuttuvaKausi([554, 554, 546, 546], 554), -1);
+tarkista("Kausi ei puutu: tyhjä viikko keskellä ei ole puuttuva kausi", puuttuvaKausi([500, 0, 480, 490], 500), -1);
+tarkista("Kausi ei puutu: alle 10 pysäkkiä", puuttuvaKausi([9, 9, 0, 0], 9), -1);
+
+const t0 = { hash: "TYHJA", n: 0, lines: [] };
+const R0 = { depsNear: 7, lines: ["79U"] };
+const tila = (v, o) => { const r = nykytila(v, o); return [r.base && r.base.hash, r.base && r.base.n, r.poikkeus]; };
+tarkista("Kotka: W2 tyhjä ja W1 muuttunut, kausi puuttuu -> edellinen tila säilyy, pysäkki ei poistu",
+  tila({ n0: s("A"), n1: s("B"), n2: t0 }, { prev: "A", rivi: R0, loma: { n2: true }, puuttuu: true }), ["A", 7, "near"]);
+tarkista("Sama ilman puuttuvan kauden sääntöä -> tyhjä tila (väärä poistuma, juurisyy)",
+  (r => [r.base.hash, r.base.n])(classifyNear(s("B"), t0, t0, t0, "A")), ["TYHJA", 0]);
+tarkista("Kausi puuttuu: W1 = edellinen tila -> nykytila W1, jouluviikko W2 poikkeuksena",
+  tila({ n0: s("A"), n1: s("A"), n2: s("L") }, { prev: "A", rivi: R0, loma: { n2: true }, puuttuu: true }), ["A", 1, "near2"]);
+tarkista("Kausi puuttuu: W1 = edellinen tila, W2 tyhjä -> ei poikkeusviikkoa",
+  tila({ n0: s("A"), n1: s("A"), n2: t0 }, { prev: "A", rivi: R0, loma: { n2: true }, puuttuu: true }), ["A", 1, ""]);
+tarkista("Kausi puuttuu: tämä ja ensi viikko samat ja eroavat edellisestä -> uusi nykytila (muuttunut)",
+  tila({ n0: s("B"), n1: s("B"), n2: t0 }, { prev: "A", rivi: R0, loma: { n2: true }, puuttuu: true }), ["B", 1, ""]);
+tarkista("Kausi puuttuu: kaksi poikkeavaa viikkoa, sitten edellinen tila palaa -> edellinen säilyy",
+  tila({ n0: s("B"), n1: s("B"), n2: s("A") }, { prev: "A", rivi: R0, puuttuu: true }), ["A", 1, "near"]);
+tarkista("Kausi puuttuu: kaksi samaa jouluviikkoa -> edellinen tila säilyy",
+  tila({ n0: s("L"), n1: s("L"), n2: undefined }, { prev: "A", rivi: R0, loma: { n0: true, n1: true, n2: true }, puuttuu: true }), ["A", 7, "near"]);
+tarkista("Kausi puuttuu: ei lähtöjä tällä eikä ensi viikolla -> tyhjä tila (oikea poistuma)",
+  tila({ n0: t0, n1: t0, n2: t0 }, { prev: "A", rivi: R0, loma: { n2: true }, puuttuu: true }), ["TYHJA", 0, ""]);
+tarkista("Kausi puuttuu: koko syöte tyhjä -> edellinen tila säilyy",
+  tila({}, { prev: "A", rivi: R0, puuttuu: true }), ["A", 7, ""]);
+tarkista("Kausi puuttuu: ei edellistä ajoa -> ensimmäinen viikko, jolla on lähtöjä",
+  tila({ n0: t0, n1: s("B"), n2: s("C") }, { puuttuu: true }), ["B", 1, "near2"]);
+tarkista("Kausi puuttuu: ei edellistä ajoa eikä lähtöjä -> ei tilaa", tila({}, { puuttuu: true }), [null, null, ""]);
+
+// --- Jouluviikot (simuloitu ajo 13.12.2026: Pori 703/1074 "tulosta nyt" joululoman takia) ---
+tarkista("Jouluviikko: tiistait 15.12., 22.12., 29.12., 5.1., 12.1.",
+  ["2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"].map(jouluviikko), [false, true, true, true, false]);
+tarkista("Viikko ennen joulua: ajoissa 13.12. ja 20.12. viikko 14.12., muulloin viikko itse",
+  ["2026-12-21", "2026-12-28", "2026-12-14", "2027-01-11"].map(viikkoEnnenJoulua), ["2026-12-14", "2026-12-14", "2026-12-14", "2027-01-11"]);
+// Lahti 71 -> 71B ma 21.12.2026 (pysäkki 140061), koulupäivinä lisäksi lomavuorot 21.12.-6.1.: muutospäivä luetaan viikosta 14.12.
+const joulu = new Map();
+for (let d = new Date("2026-12-14T12:00:00Z"); d < new Date("2027-01-25T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+  const p = d.toISOString().slice(0, 10), vkl = [0, 6].includes(d.getUTCDay());
+  joulu.set(p, vkl ? (p < "2026-12-21" ? "VL" : "UL") : p < "2026-12-21" ? "VA" : p <= "2027-01-06" ? "LOMA" : "UA");
+}
+tarkista("Säilytetty nykytila: muutospäivä viikosta ennen joulua (viikonloppu vaihtui 21.12. viikolla)",
+  firstChangeDay(joulu, viikkoEnnenJoulua("2026-12-21"), "2027-01-11", "2027-01-18", () => false), "2026-12-26");
+tarkista("Sama lomaviikosta luettuna antaisi myöhemmän päivän (juurisyy)",
+  firstChangeDay(joulu, "2026-12-28", "2027-01-11", "2027-01-18", () => false), "2027-01-07");
+const JL = { n1: true, n2: true };
+tarkista("Pori 13.12.: W1 = W2 = loma, kauko = edellinen tila -> edellinen säilyy, poikkeusviikko",
+  tila({ n1: s("L"), n2: s("L"), f1: s("A"), f2: s("A") }, { prev: "A", rivi: R0, loma: JL }), ["A", 7, "near"]);
+tarkista("Jouluviikot ja uusi aikataulu tammikuussa -> edellinen säilyy (kauko näyttää muutoksen)",
+  tila({ n1: s("L"), n2: s("L"), f1: s("C"), f2: s("C") }, { prev: "A", rivi: R0, loma: JL }), ["A", 7, "near"]);
+tarkista("Uusi aikataulu alkoi ennen joulua ja jatkuu tammikuussa -> uusi nykytila",
+  tila({ n1: s("C"), n2: s("C"), f1: s("C"), f2: s("C") }, { prev: "A", rivi: R0, loma: JL }), ["C", 1, ""]);
+tarkista("Sama ero muulloin kuin jouluna -> uusi nykytila kuten ennen",
+  tila({ n1: s("L"), n2: s("L"), f1: s("A"), f2: s("A") }, { prev: "A", rivi: R0, loma: {} }), ["L", 1, ""]);
+tarkista("Jouluviikot ilman edellistä ajoa -> kuten ennen",
+  tila({ n1: s("L"), n2: s("L"), f1: s("A"), f2: s("A") }, { loma: JL }), ["L", 1, ""]);
+
+// --- Puuttuvat vuorot (Joensuu 6.12.2026: kevään kouluvuorot puuttuivat aineistosta, 726/1599 pysäkkiä "tulossa") ---
+const J = (...xs) => new Set(xs);
+const vuorot = (nyt, kauko, loma, lakanneet = J()) => { const r = puuttuvatVuorot(nyt, kauko, loma, lakanneet); return [[...r.puuttuvat.keys()], r.vain]; };
+tarkista("Lähdöt joukoksi: määränpään pilkku ei katkaise lähtöä",
+  [...lahtojoukko("tue:1|Keskusta, Tori|07:30,1|Satama|08:00\nsat:\nsun:2|Asema|24:10")], ["tue 1|Keskusta, Tori|07:30", "tue 1|Satama|08:00", "sun 2|Asema|24:10"]);
+tarkista("Lomapäivä: tiistai 29.12.2026 ja 28.12.2027; tiistait pyhiä 2024 -> pe 27.12.; ei joulua välissä -> null; loppu 29.12. -> ma 28.12.",
+  [lomapaiva("2026-12-14", "2027-01-12"), lomapaiva("2027-12-13", "2028-01-11"), lomapaiva("2024-12-09", "2025-01-14"), lomapaiva("2027-01-11", "2027-02-16"), lomapaiva("2026-11-30", "2026-12-29")],
+  ["2026-12-29", "2027-12-28", "2024-12-27", null, "2026-12-28"]);
+tarkista("Kouluvuoro katoaa, muu ennallaan -> puuttuu",
+  vuorot(J("tue 4|A|07:30", "tue 4|A|09:00"), J("tue 4|A|09:00"), J("4|A|09:00")), [["4"], true]);
+tarkista("Sama ilman joulua välissä -> tavallinen muutos", vuorot(J("tue 4|A|07:30", "tue 4|A|09:00"), J("tue 4|A|09:00"), null), [[], false]);
+tarkista("Vuoro, joka ajaa myös lomalla, katoaa -> tavallinen muutos",
+  vuorot(J("tue 4|A|20:30", "tue 4|A|09:00"), J("tue 4|A|09:00"), J("4|A|09:00", "4|A|20:30")), [[], false]);
+tarkista("Yksi kolmesta kadonneesta ajaa samaan aikaan myös lomalla (Joensuu linja 203) -> puuttuu",
+  vuorot(J("tue 203|A|08:42", "tue 203|A|09:42", "tue 203|A|12:42"), J(), J("203|A|08:42")), [["203"], true]);
+tarkista("Viikonloppuvuoro katoaa -> tavallinen muutos", vuorot(J("tue 4|A|07:30", "sat 4|A|10:00"), J(), J()), [[], false]);
+tarkista("Kouluvuoron kellonaika muuttuu -> tavallinen muutos", vuorot(J("tue 4|A|07:30"), J("tue 4|A|07:35"), J()), [[], false]);
+tarkista("Koko linja katoaa kaupungista -> puuttuu (myös viikonloput, myös ilman joulua)",
+  vuorot(J("tue 9|A|07:30", "sat 9|A|10:00", "tue 1|B|08:00"), J("tue 1|B|08:00"), null, J("9")), [["9"], true]);
+tarkista("Linjalta puuttuu kouluvuoroja ja toinen linja muuttuu -> merkintä ja muutos",
+  vuorot(J("tue 4|A|07:30", "tue 2|B|08:00"), J("tue 2|B|08:05"), J("2|B|08:00")), [["4"], false]);
+tarkista("Linjalta puuttuu kouluvuoroja ja pysäkille tulee uusi linja -> merkintä ja muutos",
+  vuorot(J("tue 4|A|07:30", "tue 4|A|09:00"), J("tue 4|A|09:00", "tue 7|B|10:00"), J("4|A|09:00")), [["4"], false]);
+tarkista("Merkintä on voimassa 28 vrk viimeisestä ajopäivästä",
+  [["2027-01-19"], ["2027-01-20"]].map(([pv]) => merkintaVoimassa({ puuttuvat: ["9"], tiedossa: "2026-12-22" }, pv)), [true, false]);
+
+// Koko ajo (runCity) kuvitteellisella syötteellä viikosta toiseen. Kouluvuorot ja linja 9 loppuvat aineistossa 22.12.
+const OikeaDate = Date;
+// palaa = ajopäivä, josta alkaen kevään kouluvuorot ovat aineistossa (alkaa = niiden ensimmäinen päivä); katoaa = ajopäivä, johon asti.
+function syote({ palaa = "", katoaa = "", alkaa = "2027-01-07", pysakitKatoavat = false, linja6 = false, tanaan }) {
+  const keva = (palaa && tanaan >= palaa) || (katoaa && tanaan < katoaa);
+  const koulu = d => d <= "2026-12-22" || (keva && d >= alkaa);
+  const L = { // linja -> lähdöt päivänä d (w = viikonpäivä)
+    1: () => ["1|Tori|08:00", "1|Tori|12:00"],
+    9: (d, w) => (w > 0 && w < 6 && koulu(d) ? ["9|Koulu|07:30"] : []),
+    4: (d, w) => ["4|Asema|09:00", ...(w > 0 && w < 6 && koulu(d) ? ["4|Asema, koulu|07:45", "4|Asema|14:15"] : []),
+      ...(w > 0 && w < 6 && d > "2026-12-22" && d < "2027-01-06" ? ["4|Asema|14:15"] : [])], // lomalla eri vuoro samaan aikaan (Joensuu 203)
+    2: d => [d < "2027-01-02" ? "2|Satama|10:00" : "2|Satama|10:10"],
+    5: (d, w) => ["5|Lahti|11:00", ...(w > 0 && w < 6 && d < "2027-01-04" ? ["5|Lahti|21:00"] : [])],
+    3: (d, w) => ["3|Ranta|13:00", ...(w > 0 && w < 6 && (d <= "2026-12-18" || d >= "2027-01-07") ? ["3|Ranta|07:50"] : [])],
+    6: d => (d <= "2026-12-31" ? ["6|Kylä|15:00"] : []),
+  };
+  const P = { A: [1, 9], B: [9], C: [4], D: [2], E: [4, 2], F: linja6 ? [1, 6] : [1], G: [5], H: [3] };
+  return async (url, o) => {
+    const { query, variables } = JSON.parse(o.body), data = {};
+    if (query.includes("feeds {")) data.feeds = [{ feedId: "T" }];
+    else if (query.includes("routes(feeds")) data.routes = Object.keys(L).map(l => ({ shortName: l, patterns: [{ stops: Object.keys(P)
+      .filter(p => P[p].includes(+l) && !(pysakitKatoavat && p === "B" && tanaan > "2026-12-22")).map(p => ({ gtfsId: "T:" + p, name: p, code: "" })) }] }));
+    else for (const [, alias, i, d] of query.matchAll(/(\w+): stop\(id: \$i(\d+)\) \{ stoptimesForServiceDate\(date: "(\d{8})"\)/g)) {
+      const p = variables["i" + i].slice(2), pv = d.replace(/(\d{4})(\d\d)(\d\d)/, "$1-$2-$3"), w = new OikeaDate(pv + "T12:00:00Z").getUTCDay();
+      data[alias] = { stoptimesForServiceDate: P[p].flatMap(l => L[l](pv, w)).map(x => { const [r, h, a] = x.split("|"), [t, m] = a.split(":");
+        return { pattern: { stops: [] }, stoptimes: [{ scheduledDeparture: t * 3600 + m * 60, headsign: h, trip: { route: { shortName: r } } }] }; }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ data }) };
+  };
+}
+async function ketju(asetukset, ajot) {
+  const oikeaFetch = globalThis.fetch, loki = console.log, tulos = {};
+  fs.rmSync(path.join(process.env.OUT_DIR, "testi.json"), { force: true });
+  try {
+    console.log = () => {};
+    for (const aika of ajot) {
+      globalThis.Date = class extends OikeaDate { constructor(...a) { if (a.length) super(...a); else super(aika + "T09:00:00Z"); } static now() { return new OikeaDate(aika + "T09:00:00Z").getTime(); } };
+      globalThis.fetch = syote({ ...asetukset, tanaan: aika });
+      const y = await runCity("testi", { feedMatch: /^T$/ }, {});
+      const j = JSON.parse(fs.readFileSync(path.join(process.env.OUT_DIR, "testi.json"), "utf8"));
+      const nimet = f => j.pysakit.filter(f).map(p => p.name).sort().join("");
+      tulos[aika] = { tulossa: nimet(p => p.tulossa), muuttunut: nimet(p => p.muuttunut), tarkista: nimet(p => p.puuttuvat), poistuneet: j.poistuneet.map(p => p.name).join(""),
+        puuttuvat: y.puuttuvat, rivit: Object.fromEntries(j.pysakit.map(p => [p.name, p])) };
+    }
+  } finally { globalThis.Date = OikeaDate; globalThis.fetch = oikeaFetch; console.log = loki; }
+  return tulos;
+}
+const tiivis = t => Object.fromEntries(Object.entries(t).map(([k, x]) => [k.slice(5), [x.tulossa, x.muuttunut, x.tarkista, x.poistuneet].join("/")]));
+(async () => {
+  const AJOT = ["2026-11-29", "2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27", "2027-01-03", "2027-01-10", "2027-01-17", "2027-01-24", "2027-01-31"];
+  // Sarakkeet: tulossa / muuttunut / tarkista / poistuneet. A = linjat 1 ja 9, B = vain 9, C = 4 (osa kouluvuoroja), D = 2 (aika muuttuu 2.1.),
+  // E = 4 ja 2, F = 1, G = 5 (iltavuoro, joka ajaa myös lomalla, lakkaa 4.1.), H = 3 (kouluvuoro jatkuu 7.1.).
+  // Ajo 29.11.: W5 on 5.1. eli lomaa, joten linjan 4 puute (C, E) näkyy vasta 6.12. Ajo 20.12.: W1 ja W2 ovat lomaa, joten E muuttuu vasta 27.12.
+  const a = await ketju({}, AJOT);
+  tarkista("Ketju: puuttuvat kouluvuorot ja linja ovat tarkistettavia 28 vrk, sitten muuttuneita ja poistuneita; muut muutokset kuten ennen",
+    tiivis(a), { "11-29": "DG//AB/", "12-06": "DEG//ABCE/", "12-13": "DEG//ABCE/", "12-20": "EG/D/ABCE/", "12-27": "/EG/ABCE/", "01-03": "//ABCE/",
+      "01-10": "//ABCE/", "01-17": "//ABCE/", "01-24": "/AC//B", "01-31": "///B" });
+  tarkista("Ketju 6.12.: linjat ja viimeinen ajopäivä yhteenvedossa ja riveillä",
+    [a["2026-12-06"].puuttuvat, a["2026-12-06"].rivit.A.puuttuvat, a["2026-12-06"].rivit.A.tiedossa, a["2026-12-06"].rivit.E.puuttuvat, a["2026-12-06"].rivit.E.voimaan],
+    [[{ pvm: "2026-12-22", linjat: ["4", "9"] }], ["9"], "2026-12-22", ["4"], "2027-01-02"]);
+  tarkista("Ketju 10.1.: merkintä ja päivä säilyvät edellisestä raportista", [a["2027-01-10"].puuttuvat, a["2027-01-10"].rivit.B.depsNear], [[{ pvm: "2026-12-22", linjat: ["4", "9"] }], 1]);
+  const b = await ketju({ palaa: "2027-01-03" }, AJOT);
+  tarkista("Ketju: vuorot palaavat aineistoon 3.1. samoilla ajoilla -> merkintä poistuu; vain E, jonka juliste uusittiin ilman kouluvuoroja, on muuttunut",
+    tiivis(b), { "11-29": "DG//AB/", "12-06": "DEG//ABCE/", "12-13": "DEG//ABCE/", "12-20": "EG/D/ABCE/", "12-27": "/EG/ABCE/", "01-03": "/E//",
+      "01-10": "///", "01-17": "///", "01-24": "///", "01-31": "///" });
+  const c = await ketju({ pysakitKatoavat: true }, AJOT);
+  tarkista("Ketju: pysäkki B katoaa syötteestä linjan mukana -> sama tulos kuin pysäkin jäädessä", tiivis(c), tiivis(a));
+
+  const f6 = (await ketju({ linja6: true }, ["2026-12-06"]))["2026-12-06"];
+  tarkista("Ketju: koko linja loppuu 31.12. ja ajaa myös lomalla -> päivä on linjan viimeinen ajopäivä (Vaasa 44)",
+    [f6.puuttuvat, f6.rivit.F.puuttuvat, f6.rivit.F.tiedossa], [[{ pvm: "2026-12-22", linjat: ["4", "9"] }, { pvm: "2026-12-31", linjat: ["6"] }], ["6"], "2026-12-31"]);
+
+  const d = await ketju({ palaa: "2026-12-06", alkaa: "2027-01-18" }, AJOT.slice(0, 3));
+  tarkista("Ketju: vuorot palaavat W6:lla (ajo 6.12.) -> merkintä poistuu heti", tiivis(d), { "11-29": "DG//AB/", "12-06": "DG///", "12-13": "DEG///" });
+  const katoavat = async pv => tiivis(await ketju({ katoaa: pv }, AJOT));
+  tarkista("Ketju: vuorot katoavat aineistosta 20.12. -> tarkistettavia, ei tulostuskehotusta", await katoavat("2026-12-20"),
+    { "11-29": "DG///", "12-06": "DEG///", "12-13": "DEG///", "12-20": "EG/D/ABCE/", "12-27": "/EG/ABCE/", "01-03": "//ABCE/",
+      "01-10": "//ABCE/", "01-17": "//ABCE/", "01-24": "/AC//B", "01-31": "///B" });
+  // E muuttui jo loman aikana (2.1.), joten sen tilaa ei löydy viikolta ennen joulua: pysäkki on muuttunut ilman merkintää (tunnettu raja).
+  tarkista("Ketju: vuorot katoavat aineistosta 3.1. -> tarkistettavia, ei tulostuskehotusta", await katoavat("2027-01-03"),
+    { "11-29": "DG///", "12-06": "DEG///", "12-13": "DEG///", "12-20": "EG/D//", "12-27": "/EG//", "01-03": "/E/ABC/",
+      "01-10": "//ABC/", "01-17": "//ABC/", "01-24": "/AC//B", "01-31": "///B" });
+
+  fs.rmSync(process.env.OUT_DIR, { recursive: true, force: true });
+  console.log(`\nmuutosvahdin luokittelu: ${ok} OK, ${fail} FAIL`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -17,6 +17,10 @@
 // hoitaa koulupäivälohkoillaan. Siksi kumpikin horisontti mitataan KAHDELTA peräkkäiseltä viikolta:
 // tila on vakaa vasta kun kaksi viikkoa ovat samat, ja muutos on "tulossa" vain kun vakaa uusi
 // tila eroaa vakaasta nykytilasta. Yhden viikon poikkeamat raportoidaan erikseen (poikkeusviikko).
+// Kaksi poikkeusta (7.12.2026): jouluviikot eivät todista uutta tilaa (jouluviikko), ja kun syötteestä puuttuu uusi
+// kausi, tyhjät viikot ovat tuntemattomia eivätkä muutos (puuttuvaKausi, raportissa kausiPuuttuu ja kausiLoppuu).
+// Kun vain osa vuoroista puuttuu (kevään kouluvuorot tai kokonainen linja), pysäkki on tarkistettava eikä muuttuva
+// (puuttuvatVuorot, raportissa tarkista ja puuttuvat).
 //
 // Tulos kirjoitetaan docs/muutosvahti/<city>.json (sovellus lukee sen tulostekeskuksen
 // Muutosvahti-välilehdelle ja etusivun nostoon) ja docs/muutosvahti/index.json (yhteenveto).
@@ -165,9 +169,11 @@ function departuresOf(stopNode) {
   return [...new Set(out)].sort();
 }
 
+const tiiviste = s => crypto.createHash("sha1").update(s).digest("hex").slice(0, 12);
+
 // Aliasniputettu haku: 40 pysäkkiä × 3 päivää yhdessä kyselyssä per horisontti.
 async function signaturesFor(stopIds, days, router) {
-  const sigs = new Map(); // id -> { hash, n, lines:Set }
+  const sigs = new Map(); // id -> { hash, n, lines, teksti }
   for (let i = 0; i < stopIds.length; i += CHUNK) {
     const ids = stopIds.slice(i, i + CHUNK);
     const vars = {};
@@ -189,7 +195,7 @@ async function signaturesFor(stopIds, days, router) {
         deps.forEach(d => { const r = d.split("|")[0]; if (r) lines.add(r); });
         return dk + ":" + deps.join(",");
       }).join("\n");
-      sigs.set(id, { hash: crypto.createHash("sha1").update(text).digest("hex").slice(0, 12), n, lines: [...lines].sort() });
+      sigs.set(id, { hash: tiiviste(text), n, lines: [...lines].sort(), teksti: text });
     });
     await sleep(QUERY_GAP_MS);
   }
@@ -258,17 +264,19 @@ async function dailyDepartures(stopIds, dates, router) {
 
 // Voimaantulopäivä jokaiselle muuttuvalle pysäkille (otanta ei riitä: Kuopiossa 27.9. osa pysäkeistä muuttui ma 12.10.
 // ja osa 19.10.). Lähdöt haetaan päivittäin nykytilan viikon maanantaista kaukoviikkoa seuraavan viikon sunnuntaihin.
-// Nykytilan viikko on W2, jos W1 on poikkeusviikko (poikkeus "near"), muuten W1.
-async function changeDates(changed, near, near2, far, router) {
+// Nykytilan viikko on W2, jos W1 on poikkeusviikko (poikkeus "near"), muuten W1. Jouluviikkojen yli säilytetyn nykytilan
+// (sailytetyt) viikko on viimeinen viikko ennen jouluviikkoja: W1 ja W2 ovat silloin loma-ajan vuoroja.
+async function changeDates(changed, near, near2, far, router, sailytetyt = new Set()) {
   const ma = tue => addDays(iso(tue), -1);
   const nearMa = ma(near.tue), near2Ma = ma(near2.tue), farMa = ma(far.tue), far2Ma = addDays(farMa, 7);
+  const ennenJoulua = changed.some(r => sailytetyt.has(r.id)) ? viikkoEnnenJoulua(nearMa) : nearMa;
   const dates = [];
   // Viikko ennen nykytilan viikkoa mukaan vain pyhäpäivien takia: pyhän vanha arvo luetaan viikkoa aiemmin.
-  for (let d = addDays(nearMa, -7); d <= addDays(far2Ma, 6); d = addDays(d, 1))
-    if (d >= nearMa || onPyha(addDays(d, 7))) dates.push(d);
+  for (let d = addDays(ennenJoulua, -7); d <= addDays(far2Ma, 6); d = addDays(d, 1))
+    if (d >= ennenJoulua || onPyha(addDays(d, 7))) dates.push(d);
   const lahdot = await dailyDepartures(changed.map(r => r.id), dates, router);
   for (const r of changed) {
-    const d = firstChangeDay(lahdot.get(r.id), r.poikkeus === "near" ? near2Ma : nearMa, farMa, far2Ma);
+    const d = firstChangeDay(lahdot.get(r.id), sailytetyt.has(r.id) ? ennenJoulua : r.poikkeus === "near" ? near2Ma : nearMa, farMa, far2Ma);
     if (d) { r.voimaan = d; r.voimaanTarkka = true; }
     else { r.voimaan = iso(far.tue); r.voimaanTarkka = false; }
   }
@@ -293,6 +301,98 @@ function classifyNear(n1, n2, f1, f2, prev) {
   if (same(n1, f1) || same(n1, f2)) return { base: n1, poikkeus: "near2" };
   return { base: n2, poikkeus: "near" };
 }
+
+// Jouluviikko: viikko, jonka tiistai on 21.12.-6.1. Koulujen joululoma kestää 2-3 viikkoa, joten kaksi samanlaista
+// viikkoa ei silloin todista uutta aikataulua. Ajo 22.11.2026 (W5 29.12., W6 5.1.) näytti Porissa 677/1074 ja Raaseporissa
+// 422/424 pysäkkiä "tulossa", ja viikkoa myöhemmin luvut olivat 0. Simuloitu ajo 13.12.2026 (W1 22.12., W2 29.12.):
+// Porissa 703 pysäkkiä "tulosta nyt". Loma-ajan vuorot ovat julisteessa omana lohkonaan.
+const jouluviikko = ti => { const kkpv = String(ti).slice(5, 10); return kkpv >= "12-21" || kkpv <= "01-06"; };
+
+// Viimeisen jouluviikkoja edeltävän viikon maanantai. ma = viikon W1 maanantai.
+function viikkoEnnenJoulua(ma) {
+  let d = ma;
+  while (jouluviikko(addDays(d, 1))) d = addDays(d, -7);
+  return d;
+}
+
+// Puuttuva kausi: syötteessä ei ole vielä uuden kauden vuoroja, joten loppupään viikot ovat tyhjiä koko kaupungissa.
+// lahtopysakit = montako pysäkkiä, jolla on lähtöjä, viikoilla [W1, W2, W5, W6]; edellisia = edellisen raportin pysäkkimäärä.
+// Palauttaa ensimmäisen puuttuvan viikon indeksin (sen jälkeen kaikki tyhjiä) tai -1. Yksikin lähtö viikolla riittää
+// siihen, ettei viikko puutu. Ajo 6.12.2026: Salo 859/859 ja Kotka 802/802 pysäkkiä "tulossa", koska tyhjä W5 = tyhjä W6.
+function puuttuvaKausi(lahtopysakit, edellisia = 0) {
+  if (Math.max(edellisia, ...lahtopysakit) < 10) return -1;
+  let i = lahtopysakit.length;
+  while (i && !lahtopysakit[i - 1]) i--;
+  return i < lahtopysakit.length ? i : -1;
+}
+
+// Nykytila ja poikkeusviikko. v = viikkojen tunnisteet { n0 (tämä viikko, vain kun kausi puuttuu), n1, n2, f1, f2 },
+// prev = edellisen ajon tunniste, rivi = edellisen raportin pysäkkirivi, loma = { n0, n1, n2 } jouluviikot,
+// puuttuu = puuttuvaKausi löysi puuttuvan viikon. Säilytetty nykytila = edellisen raportin tila: ei "muuttunut".
+function nykytila({ n0, n1, n2, f1, f2 }, { prev, rivi, loma = {}, puuttuu = false } = {}) {
+  const same = (a, b) => !!(a && b && a.hash === b.hash), on = x => !!(x && x.n);
+  const vanha = prev && rivi ? { hash: prev, n: rivi.depsNear || 0, lines: rivi.lines || [] } : null;
+  if (!puuttuu) {
+    const r = classifyNear(n1, n2, f1, f2, prev), b = r.base;
+    // Jouluviikon tila on uusi nykytila vain, jos se jatkuu kaukoviikoilla.
+    if (vanha && b && b.hash !== prev && loma[b === n1 ? "n1" : "n2"] && !same(b, f1) && !same(b, f2)) return { base: vanha, poikkeus: "near", sailytetty: true };
+    return r;
+  }
+  // Kausi puuttuu: tyhjä viikko on tuntematon, ei tila. Kotkassa 6.12.2026 tyhjä W2 täsmäsi tyhjiin kaukoviikkoihin, ja 178
+  // pysäkkiä merkittiin poistuneiksi, vaikka niillä oli lähtöjä 15.12. Uusi nykytila hyväksytään vain kahdesta samanlaisesta
+  // viikosta, joista kumpikaan ei ole jouluviikko; tyhjä tila vain tästä ja ensi viikosta (pysäkki ei ole enää käytössä).
+  const poikkeus = base => (on(n1) && !same(n1, base) ? "near" : on(n2) && !same(n2, base) ? "near2" : "");
+  const tulos = base => ({ base, poikkeus: poikkeus(base) });
+  const ennallaan = [n1, n2].find(x => on(x) && x.hash === prev);
+  if (ennallaan) return tulos(ennallaan);
+  if (same(n0, n1) && !loma.n0 && !loma.n1) return tulos(n1);
+  if (on(n1) && same(n1, n2) && !loma.n1 && !loma.n2) return tulos(n1);
+  const base = vanha || [n0, n1, n2].find(on) || null;
+  return base ? tulos(base) : { base: null, poikkeus: "" };
+}
+
+// --- Puuttuvat vuorot ---
+// Aineistosta voi puuttua osa uuden kauden vuoroista. Silloin kaukoviikot eivät ole tyhjiä, eikä puuttuvaKausi huomaa mitään.
+// Joensuu 6.12.2026: kevätlukukauden kouluvuorot puuttuivat (viimeinen ajopäivä 22.12.), vaikka kaupungin talvikausi jatkuu
+// kesäkuuhun, ja vahti ilmoitti 726/1599 pysäkin muuttuvan. Aineistosta ei näe, lakkaako vuoro vai puuttuuko se vielä. Siksi pysäkki,
+// jolta vain katoaa tällaisia vuoroja eikä mitään tule tilalle, ei ole "tulossa" eikä "muuttunut", vaan rivi saa kentän
+// puuttuvat (linjat) ja kehotuksen tarkistaa. Merkintä on voimassa 28 vrk viimeisestä ajopäivästä (rivi.tiedossa). Sen jälkeen
+// vuorot katsotaan lakanneiksi, ja pysäkki on "muuttunut" tai "poistunut" kuten muutkin.
+const PUUTTUVA_SAILYY_PV = 28;
+const TYHJA = tiiviste("tue:\nsat:\nsun:"); // pysäkki ilman lähtöjä
+
+// Päivän lähdöt listaksi. Määränpäässä voi olla pilkku, joten jako tehdään vain kellonajan jälkeen.
+const lahtolista = s => (s ? s.split(/(?<=\|\d\d:\d\d),/) : []);
+// Tunnisteen teksti joukoksi, jossa lähtö on muotoa "tue 9|Utra|07:45".
+const lahtojoukko = teksti => new Set(teksti.split("\n").flatMap(r => lahtolista(r.slice(4)).map(d => r.slice(0, 3) + " " + d)));
+const linjat = xs => [...new Set(xs)].sort((a, b) => a.localeCompare(b, "fi", { numeric: true }));
+
+// Arkipäivä koulujen joululomalta (27.12.-5.1.) päivien alku ja loppu välistä, mieluiten tiistai. Ei joululomaa välissä -> null.
+function lomapaiva(alku, loppu) {
+  const paivat = [];
+  for (let d = alku.slice(0, 4) + "-12-27", n = 0; n < 10; n++, d = addDays(d, 1)) {
+    const vp = new Date(d + "T12:00:00").getDay();
+    if (d > alku && d < loppu && vp > 0 && vp < 6 && !onPyha(d)) paivat.push({ d, vp });
+  }
+  return (paivat.find(x => x.vp === 2) || paivat[0])?.d || null;
+}
+
+// Vertaa nykytilan ja kaukoviikon lähtöjä linjoittain. Linjalta puuttuu vuoroja, kun siltä vain katoaa lähtöjä ja joko koko linja
+// katoaa kaupungista (lakanneet) tai kadonneet ovat kouluvuoroja: pelkkiä tiistain lähtöjä, joista vähintään puolet ei aja
+// joululoman arkena (loma = lomapäivän lähdöt, null = ei joulua välissä). Kaikilta sitä ei vaadita, koska lomalla voi ajaa eri vuoro
+// samaan aikaan (Joensuu linja 203, 1/3 lähdöistä). Kaukoviikko on silloin koulujen kevätlukukautta.
+// Palauttaa { puuttuvat: Map linja -> kadonneet lähdöt ilman viikonpäivää, vain: muuta eroa ei ole }.
+function puuttuvatVuorot(nyt, kauko, loma, lakanneet) {
+  const linja = d => d.slice(4, d.indexOf("|")), pois = new Map(), uudet = new Set();
+  for (const d of nyt) if (!kauko.has(d)) pois.set(linja(d), [...(pois.get(linja(d)) || []), d]);
+  for (const d of kauko) if (!nyt.has(d)) uudet.add(linja(d));
+  const koulu = ds => !!loma && ds.every(d => d.startsWith("tue ")) && ds.filter(d => !loma.has(d.slice(4))).length * 2 >= ds.length;
+  const puuttuvat = new Map([...pois].filter(([l, ds]) => l && !uudet.has(l) && (lakanneet.has(l) || koulu(ds))).map(([l, ds]) => [l, new Set(ds.map(d => d.slice(4)))]));
+  return { puuttuvat, vain: !uudet.size && puuttuvat.size > 0 && puuttuvat.size === pois.size };
+}
+
+// Onko edellisen raportin rivin merkintä puuttuvista vuoroista vielä voimassa?
+const merkintaVoimassa = (rivi, tanaan) => !!(rivi?.puuttuvat?.length && rivi.tiedossa && addDays(rivi.tiedossa, PUUTTUVA_SAILYY_PV) >= tanaan);
 
 // W1:n pyhäkorvaus menee viikkoa taaksepäin, joten viikon alussa alkava pysyvä muutos näkyy vain W2:ssa ja
 // luokittuisi poikkeusviikoksi (ajo 25.10.2026: Lahti linja 28 alkaa ma 2.11., su 8.11. -> su 1.11., 54 pysäkkiä).
@@ -407,8 +507,9 @@ function poistuneetPysakit(prev, rows, ajettu) {
     return true;
   };
   const out = new Map();
+  // depsNear 0 = pysäkillä ei ollut lähtöjä edellisessäkään nykytilassa (vain kaukoviikolla), joten julistetta ei ollut (Kotka, 14 pysäkkiä).
   for (const r of prev.pysakit || [])
-    if (!massa && !nyt.has(r.id) && !tunnusVaihtui(r)) out.set(r.id, { id: r.id, name: r.name, code: r.code || "", lines: r.lines || [], poistui: ajettu });
+    if (!massa && r.depsNear !== 0 && !nyt.has(r.id) && !tunnusVaihtui(r)) out.set(r.id, { id: r.id, name: r.name, code: r.code || "", lines: r.lines || [], poistui: ajettu });
   const raja = new Date(ajettu).getTime() - POISTUNUT_SAILYY_MS;
   for (const r of prev.poistuneet || []) {
     const t = new Date(r.poistui).getTime();
@@ -455,6 +556,21 @@ async function runCity(key, cfg, feedsByRouter) {
 
   const outFile = path.join(OUT_DIR, key + ".json");
   const prev = fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, "utf8")) : null;
+  const prevRivi = new Map((prev?.pysakit || []).map(r => [r.id, r]));
+  // Puuttuva kausi: puuttuvat viikot eivät ole tyhjiä tiloja vaan tuntemattomia (undefined). Tämä viikko (W0) haetaan vain silloin.
+  const lahtopysakkeja = m => ids.filter(id => m.get(id)?.n).length;
+  const puuttuvaAlku = puuttuvaKausi([sigNear, sigNear2, sigFar, sigFar2].map(lahtopysakkeja), prevRivi.size);
+  const puuttuu = puuttuvaAlku >= 0;
+  const tama = representativeDays(0);
+  let sigTama = null;
+  if (puuttuu) {
+    sigTama = await signaturesFor(ids, tama.sig, router);
+    if (!lahtopysakkeja(sigTama)) sigTama = null;
+    console.log(`WARN [${key}] syötteessä ei ole lähtöjä viikosta ${iso([near, near2, far, far2][puuttuvaAlku].tue)} alkaen: uusi kausi puuttuu`);
+  }
+  const viikko = (i, sig, id) => (puuttuu && i >= puuttuvaAlku ? undefined : sig.get(id));
+  const loma = { n0: jouluviikko(iso(tama.tue)), n1: jouluviikko(iso(near.tue)), n2: jouluviikko(iso(near2.tue)) };
+  const kaukoLoma = jouluviikko(iso(far.tue)) && jouluviikko(iso(far2.tue));
   const prevHash = new Map(Object.entries(prev?.hashes || {}));
   // Siirtymä: ennen pyhäsääntöä tallennettu nykytila voi olla pyhäviikon tunniste (11.10.2026 ajo tallensi la 31.10.
   // viikon nykytilaksi, ja 18.10. ajo luotti siihen). Se ei osu tämän ajon pyhättömiin tunnisteisiin, joten se käännetään:
@@ -477,32 +593,138 @@ async function runCity(key, cfg, feedsByRouter) {
   }
 
   const baseSig = new Map(); // vakaa nykytila per pysäkki
+  const sailytetyt = new Set(); // edellisen raportin nykytila säilytetty (jouluviikot tai puuttuvat vuorot, ks. changeDates)
   const same = (a, b) => !!(a && b && a.hash === b.hash);
+  const tanaan = iso(new Date());
+  const jalkeen = new Map(); // id -> tunniste, jossa pysäkiltä puuttuvat merkityt vuorot
+  const tilat = new Map();
+  for (const id of ids) {
+    const w1 = viikko(0, sigNear, id), n2 = viikko(1, sigNear2, id), f1 = viikko(2, sigFar, id), f2 = viikko(3, sigFar2, id);
+    const n1 = sigNearAlt && w1 ? w1Valinta(w1, sigNearAlt.get(id), n2) : w1;
+    const prevH = prevHash.get(id), rivi = prevRivi.get(id), vajaa = prevH && merkintaVoimassa(rivi, tanaan) ? prev.jalkeen?.[id] : null;
+    const x = { n1, n2, f1, f2, ...nykytila({ n0: sigTama?.get(id), n1, n2, f1, f2 }, { prev: prevH, rivi, loma, puuttuu }) };
+    // Pysäkillä on merkinnän lisäksi oikea muutos: kun se tulee voimaan, pysäkki on muuttunut ja merkintä säilyy uudessa tilassa.
+    const muutos = vajaa && (rivi.tulossa || vajaa === prevH);
+    // Viime ajossa merkityt vuorot puuttuvat nyt myös nykytilasta: juliste on yhä tarkistettava, ei vanhentunut.
+    if (vajaa && !puuttuu && !muutos && x.base?.hash === vajaa)
+      Object.assign(x, { base: { hash: prevH, n: rivi.depsNear || 0, lines: rivi.lines || [] }, poikkeus: "", sailytetty: true });
+    // Merkintä säilyy, kunnes vuorot palaavat aineistoon tai kaukoviikolle tulee jokin muu tila.
+    const kauko = h => [f1, f2].some(f => f?.hash === h);
+    if (vajaa && !puuttuu && kauko(vajaa) && x.base?.hash === (muutos ? vajaa : prevH) && (muutos || !kauko(prevH))) {
+      jalkeen.set(id, vajaa);
+      x.merkinta = { vain: true, puuttuvat: rivi.puuttuvat, tiedossa: rivi.tiedossa };
+    }
+    // Nykytila vaihtui joululoman aikana: uusi aikataulu tai aineistosta vasta nyt kadonneet vuorot (uuden vuoden aineistopäivitys).
+    x.vaihtui = !!(!puuttuu && !x.merkinta && rivi && prevH && x.base && x.base.hash !== prevH && (loma.n0 || loma.n1));
+    tilat.set(id, x);
+  }
+
+  // Kaukoviikko eroaa nykytilasta: puuttuuko vain vuoroja, joiden kuuluisi jatkua (ks. puuttuvatVuorot)?
+  const ennenJoulua = viikkoEnnenJoulua(addDays(iso(loma.n0 ? tama.tue : near.tue), -1));
+  const erot = puuttuu || kaukoLoma ? [] : ids.filter(id => { const x = tilat.get(id); return x.base && !x.merkinta && same(x.f1, x.f2) && (x.vaihtui || !same(x.f1, x.base)); });
+  // Edellisen raportin nykytilasta tunnetaan vain tunniste: lähdöt luetaan viimeiseltä viikolta ennen joulua, jos tunniste täsmää.
+  const ilmanLahtoja = erot.filter(id => tilat.get(id).vaihtui || tilat.get(id).base.teksti === undefined);
+  if (ilmanLahtoja.length) {
+    const pv = n => new Date(addDays(ennenJoulua, n) + "T12:00:00");
+    const ennen = await signaturesFor(ilmanLahtoja, { tue: pv(1), sat: pv(5), sun: pv(6) }, router);
+    for (const id of ilmanLahtoja) {
+      const x = tilat.get(id), e = ennen.get(id);
+      if (e.hash !== prevHash.get(id)) continue;
+      if (x.vaihtui) x.vanha = e; else x.base = { ...x.base, teksti: e.teksti };
+    }
+  }
+  const kaukoLinjat = new Set([...sigFar.values(), ...sigFar2.values()].flatMap(s => s.lines));
+  const lakanneet = new Set([...tilat.values()].flatMap(x => [...(x.base?.lines || []), ...(x.vanha?.lines || [])]).filter(l => !kaukoLinjat.has(l)));
+  const vertailtavat = erot.filter(id => (tilat.get(id).vanha || tilat.get(id).base).teksti !== undefined);
+  const lomaPv = lomapaiva(ennenJoulua, iso(far.tue));
+  const lomaLahdot = lomaPv && vertailtavat.length ? await dailyDepartures(vertailtavat, [lomaPv], router) : null;
+  const epaillyt = new Map();
+  for (const id of vertailtavat) {
+    const x = tilat.get(id);
+    const v = puuttuvatVuorot(lahtojoukko((x.vanha || x.base).teksti), lahtojoukko(x.f1.teksti), lomaLahdot && new Set(lahtolista(lomaLahdot.get(id).get(lomaPv))), lakanneet);
+    // Vaihtunut nykytila: jos siitä vain puuttuu vuoroja, edellinen tila säilyy; muuten pysäkki on muuttunut ja saa lisäksi merkinnän.
+    if (x.vanha && v.vain) Object.assign(x, { base: x.vanha, poikkeus: "", sailytetty: true });
+    if (v.puuttuvat.size) epaillyt.set(id, v);
+  }
+  // Viimeinen ajopäivä linjoittain: viimeinen päivä, jona jokin kadonneista lähdöistä ajetaan. Jos se ajetaan vielä kaukoviikolla
+  // (toisena viikonpäivänä), vuoro ei puutu vaan sen ajopäivät muuttuvat. Kouluvuorojen päivä luetaan lähdöistä, jotka eivät aja
+  // lomalla: muuten päivä tulisi samaan aikaan ajavasta lomavuorosta (Joensuu 203: 5.1., kouluvuorot päättyvät 22.12.).
+  const linjanLoppu = new Map();
+  if (epaillyt.size) {
+    const paivat = [];
+    for (let d = ennenJoulua; d <= addDays(iso(far.tue), 5); d = addDays(d, 1)) paivat.push(d);
+    const lahdot = await dailyDepartures([...epaillyt.keys()], paivat, router);
+    for (const [id, v] of epaillyt) {
+      const loput = new Map();
+      for (const [l, ds] of v.puuttuvat) {
+        const viimeinen = ehto => paivat.filter(d => lahtolista(lahdot.get(id).get(d)).some(x => ds.has(x) && ehto(x))).pop();
+        const viim = viimeinen(() => true), lomalla = lakanneet.has(l) ? "" : lahdot.get(id).get(lomaPv);
+        if (viim && viim < addDays(iso(far.tue), -1)) loput.set(l, viimeinen(x => !lahtolista(lomalla).includes(x))); else v.vain = false;
+      }
+      if (!loput.size) continue;
+      const x = tilat.get(id);
+      x.merkinta = { vain: v.vain, puuttuvat: linjat(loput.keys()), tiedossa: [...loput.values()].sort()[0] };
+      jalkeen.set(id, x.f1.hash);
+      for (const [l, d] of loput) if (!(linjanLoppu.get(l) >= d)) linjanLoppu.set(l, d);
+    }
+  }
+
   const rows = ids.map(id => {
-    const n2 = sigNear2.get(id);
-    const n1 = sigNearAlt ? w1Valinta(sigNear.get(id), sigNearAlt.get(id), n2) : sigNear.get(id), f1 = sigFar.get(id), f2 = sigFar2.get(id);
+    const { f1, f2, base, sailytetty, merkinta } = tilat.get(id);
+    let { poikkeus } = tilat.get(id);
     const farStable = same(f1, f2);
-    let { base, poikkeus } = classifyNear(n1, n2, f1, f2, prevHash.get(id));
     if (base) baseSig.set(id, base);
-    const tulossa = !!(base && farStable && f1.hash !== base.hash);
+    if (sailytetty) sailytetyt.add(id);
+    // Kaksi jouluviikkoa kaukopäässä ei todista muutosta: ero näytetään poikkeusviikkona.
+    const eroaa = !!(base && !puuttuu && farStable && f1.hash !== base.hash && !merkinta?.vain);
+    const tulossa = eroaa && !kaukoLoma;
+    if (eroaa && kaukoLoma) poikkeus = poikkeus || "far";
     // Kaukopään poikkeusviikko: kumpi W5/W6 eroaa nykytilasta. Todennettu 2.9.2026 Lahdessa: vahti
     // nimesi 13.10. poikkeusviikoksi, vaikka poikkeava viikko oli 20.10. (syysloma vk 43, serviceId "LP").
-    if (base && !farStable) {
-      if (same(f1, base)) poikkeus = poikkeus || "far2";
+    if (base && !farStable && !puuttuu) {
+      if (same(f1, base) || (f1 && f1.hash === jalkeen.get(id))) poikkeus = poikkeus || "far2";
       else poikkeus = poikkeus || "far"; // W5 eroaa (tai molemmat eroavat, ei vakaata uutta tilaa)
     }
     const farShown = farStable ? f1 : (poikkeus === "far2" ? f2 : f1); // poikkeusviikon oma lähtömäärä
     const muuttunut = !!(base && prevHash.has(id) && prevHash.get(id) !== base.hash);
     return { id, name: stops.get(id).name, code: stops.get(id).code, lines: base?.lines || [],
-      depsNear: base?.n ?? 0, depsFar: farShown?.n ?? 0, tulossa, muuttunut, poikkeus };
+      depsNear: base?.n ?? 0, depsFar: farShown?.n ?? 0, tulossa, muuttunut, poikkeus,
+      ...(merkinta ? { puuttuvat: merkinta.puuttuvat, tiedossa: merkinta.tiedossa } : {}) };
   }).filter(r => r.depsNear || r.depsFar); // pysäkit joilla ei ole lähtöjä kummallakaan → ei julistetta
+
+  // Pysäkki voi kadota syötteestä viimeisen linjansa mukana: rivi säilyy yhtä kauan kuin merkintä puuttuvista vuoroista.
+  if (!puuttuu) for (const r of prevRivi.values()) {
+    if (stops.has(r.id) || !prevHash.has(r.id) || prev.jalkeen?.[r.id] !== TYHJA || !merkintaVoimassa(r, tanaan)) continue;
+    rows.push({ id: r.id, name: r.name, code: r.code || "", lines: r.lines || [], depsNear: r.depsNear || 0, depsFar: 0, tulossa: false, muuttunut: false, poikkeus: "",
+      puuttuvat: r.puuttuvat, tiedossa: r.tiedossa });
+    baseSig.set(r.id, { hash: prevHash.get(r.id) });
+    jalkeen.set(r.id, TYHJA);
+  }
+  // Yhteenveto päivittäin: [{ pvm, linjat }]. Säilyneen merkinnän linjan päivä luetaan edellisestä yhteenvedosta.
+  const tarkista = rows.filter(r => r.puuttuvat).length;
+  for (const l of rows.flatMap(r => r.puuttuvat || [])) if (!linjanLoppu.has(l)) {
+    const ennen = (prev?.yhteenveto?.puuttuvat || []).find(x => x.linjat.includes(l));
+    linjanLoppu.set(l, ennen ? ennen.pvm : rows.filter(r => r.puuttuvat?.includes(l)).map(r => r.tiedossa).sort().pop());
+  }
+  const puuttuvat = [...new Set(linjanLoppu.values())].sort().map(pvm => ({ pvm, linjat: linjat([...linjanLoppu].filter(([, d]) => d === pvm).map(([l]) => l)) }));
+  if (tarkista) console.log(`WARN [${key}] vuoroja puuttuu aineistosta: ${puuttuvat.map(x => `linjat ${x.linjat.join(", ")} ${x.pvm} jälkeen`).join("; ")}. Tarkistettavia pysäkkejä ${tarkista}`);
+
+  // Myös ensi viikko puuttuu: syötteestä voivat kadota linjat ja pysäkitkin. Edellisen raportin pysäkit säilyvät, ettei vahti
+  // kehota poistamaan koko kaupungin julisteita.
+  if (puuttuvaAlku === 0) {
+    const mukana = new Set(rows.map(r => r.id));
+    for (const r of prevRivi.values()) if (!mukana.has(r.id)) {
+      rows.push({ id: r.id, name: r.name, code: r.code || "", lines: r.lines || [], depsNear: r.depsNear || 0, depsFar: 0, tulossa: false, muuttunut: false, poikkeus: "" });
+      if (prevHash.has(r.id)) baseSig.set(r.id, { hash: prevHash.get(r.id) });
+    }
+  }
 
   const changedIds = rows.filter(r => r.tulossa).map(r => r.id);
   let voimaan = null, voimaanTarkka = false;
   if (changedIds.length) {
     const changed = rows.filter(r => r.tulossa);
     try {
-      await changeDates(changed, near, near2, far, router);
+      await changeDates(changed, near, near2, far, router, sailytetyt);
       // Kaupungin päivä = aikaisin pysäkkikohtainen päivä (sitä ennen ensimmäinen juliste on uusittava).
       const ens = changed.filter(r => r.voimaan).sort((a, b) => a.voimaan.localeCompare(b.voimaan))[0];
       if (ens) { voimaan = ens.voimaan; voimaanTarkka = !!ens.voimaanTarkka; }
@@ -512,8 +734,25 @@ async function runCity(key, cfg, feedsByRouter) {
     }
   }
 
+  // Puuttuvan kauden viimeinen tunnettu lähtöpäivä pysäkeittäin (rivi.tiedossa) ja koko kaupungissa (kausiLoppuu). Linjat voivat
+  // loppua eri päivinä (Kotka 2026: osa linjoista 19.12., osa tammikuussa), joten kaupungin päivä on viimeinen niistä.
+  let kausiLoppuu = null;
+  if (puuttuu && rows.length) {
+    const paivat = [];
+    for (let d = iso(new Date()); d <= addDays(iso(far2.tue), 5); d = addDays(d, 1)) paivat.push(d);
+    try {
+      const lahdot = await dailyDepartures(rows.map(r => r.id), paivat, router);
+      for (const r of rows) {
+        const viim = paivat.filter(d => lahdot.get(r.id).get(d)).pop();
+        if (viim) r.tiedossa = viim;
+        if (viim && (!kausiLoppuu || viim > kausiLoppuu)) kausiLoppuu = viim;
+      }
+    } catch (e) { console.log(`WARN [${key}] viimeistä tunnettua lähtöpäivää ei saatu: ${e.message}`); }
+    if (!kausiLoppuu) kausiLoppuu = prev?.yhteenveto?.kausiLoppuu || null;
+  }
+
   const hashes = {};
-  for (const id of ids) if (baseSig.get(id)) hashes[id] = baseSig.get(id).hash;
+  for (const [id, b] of baseSig) hashes[id] = b.hash;
   const ajettu = new Date().toISOString();
   const vaihdos = massaTunnusvaihdos(prev, rows);
   if (vaihdos) console.log(`WARN [${key}] syötteen tunnusvaihdos: ${vaihdos.kadonneet}/${vaihdos.vanhat} edellisen ajon tunnusta katosi ja ${vaihdos.uudet} uutta tuli; uusia poistuneita ei kirjata`);
@@ -529,10 +768,11 @@ async function runCity(key, cfg, feedsByRouter) {
                         near2: { pvm: iso(near2.tue), n: rows.filter(r => r.poikkeus === "near2").length },
                         far: { pvm: iso(far.tue), n: rows.filter(r => r.poikkeus === "far").length },
                         far2: { pvm: iso(far2.tue), n: rows.filter(r => r.poikkeus === "far2").length } },
-      voimaan, voimaanTarkka },
+      voimaan, voimaanTarkka, ...(puuttuu ? { kausiPuuttuu: true, kausiLoppuu } : {}), ...(tarkista ? { tarkista, puuttuvat } : {}) },
     pysakit: rows,
     poistuneet,
     hashes,
+    ...(jalkeen.size ? { jalkeen: Object.fromEntries(jalkeen) } : {}),
   };
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(outFile, JSON.stringify(report));
@@ -540,7 +780,8 @@ async function runCity(key, cfg, feedsByRouter) {
 }
 
 module.exports = { classifyNear, firstChangeDay, addDays, pointInRing, inMunicipality, areaSelection, extractConfigs,
-  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit, massaTunnusvaihdos };
+  onPyha, pyhapaivat, representativeDays, prevPyhaviikko, w1Valinta, poistuneetPysakit, massaTunnusvaihdos,
+  jouluviikko, viikkoEnnenJoulua, puuttuvaKausi, nykytila, lahtolista, lahtojoukko, lomapaiva, puuttuvatVuorot, merkintaVoimassa, runCity };
 
 if (require.main === module) (async () => {
   const configs = extractConfigs();
@@ -557,8 +798,9 @@ if (require.main === module) (async () => {
     try {
       const r = await runCity(key, configs[key], feedsByRouter);
       if (r.skipped) { console.log(`INFO [${key}] ohitettu: ${r.skipped}`); continue; }
-      index.kaupungit[key] = { ajettu: new Date().toISOString(), pysakkeja: r.pysakkeja, tulossa: r.tulossa, muuttunut: r.muuttunut, poikkeus: r.poikkeus, voimaan: r.voimaan };
-      console.log(`OK   [${key}] ${r.pysakkeja} pysäkkiä · tulossa ${r.tulossa}${r.voimaan ? " (voimaan ~" + r.voimaan + ")" : ""} · muuttunut viime ajosta ${r.muuttunut} · poikkeusviikko ${r.poikkeus} · ${Math.round((Date.now() - t0) / 1000)} s`);
+      index.kaupungit[key] = { ajettu: new Date().toISOString(), pysakkeja: r.pysakkeja, tulossa: r.tulossa, muuttunut: r.muuttunut, poikkeus: r.poikkeus, voimaan: r.voimaan,
+        ...(r.kausiPuuttuu ? { kausiPuuttuu: true, kausiLoppuu: r.kausiLoppuu } : {}), ...(r.tarkista ? { tarkista: r.tarkista, puuttuvat: r.puuttuvat } : {}) };
+      console.log(`OK   [${key}] ${r.pysakkeja} pysäkkiä · tulossa ${r.tulossa}${r.voimaan ? " (voimaan ~" + r.voimaan + ")" : ""} · muuttunut viime ajosta ${r.muuttunut} · poikkeusviikko ${r.poikkeus}${r.kausiPuuttuu ? " · KAUSI PUUTTUU, lähtöjä " + (r.kausiLoppuu || "?") + " asti" : ""} · ${Math.round((Date.now() - t0) / 1000)} s`);
     } catch (e) {
       fails++;
       console.log(`FAIL [${key}] ${e.message}`);

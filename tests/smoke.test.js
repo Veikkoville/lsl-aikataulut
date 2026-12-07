@@ -1327,6 +1327,16 @@ async function a11yPerus(page) {
           W([{ id: "X:1", tulossa: true, voimaan: iso(-1), voimaanTarkka: true }]); r.mennyt = k(await stopValidityInfo("X:1", B([]), T));
           W([{ id: "X:1", tulossa: false }], iso(-30)); r.vanha = k(await stopValidityInfo("X:1", B([]), T));
           changeWatchPromise = Promise.resolve(null); r.eiVahtia = k(await stopValidityInfo("X:1", B([]), T));
+          // Uusi kausi puuttuu syötteestä (Salo ja Kotka 12/2026): ei "voimassa toistaiseksi" vaan viimeinen tunnettu lähtöpäivä.
+          const K = row => { changeWatchPromise = Promise.resolve({ ajettu: T + "T09:00:00.000Z", yhteenveto: { kausiPuuttuu: true, kausiLoppuu: oma }, pysakit: [row] }); };
+          K({ id: "X:1", tulossa: false, tiedossa: oma }); r.kausi = k(await stopValidityInfo("X:1", B([]), T));
+          K({ id: "X:1", tulossa: false }); r.kausiEiPaivaa = k(await stopValidityInfo("X:1", B([]), T));
+          // Vain osa pysäkin vuoroista puuttuu (Joensuu 12/2026): sama sääntö ilman koko kauden puuttumista.
+          const V = row => { changeWatchPromise = Promise.resolve({ ajettu: T + "T09:00:00.000Z", yhteenveto: { tarkista: 1 }, pysakit: [row] }); };
+          V({ id: "X:1", tulossa: false, puuttuvat: ["9"], tiedossa: oma }); r.vuorot = k(await stopValidityInfo("X:1", B([]), T));
+          V({ id: "X:1", tulossa: false, puuttuvat: ["9"], tiedossa: "2020-12-22" }); r.vuorotOhi = k(await stopValidityInfo("X:1", B([]), T));
+          const kv = { kind: "known", date: oma }, kd = fmtDateLong(oma);
+          r.kausiTekstit = stopValidityHtml(kv).includes(t("validKnownUntil", { date: kd })) && pocketValidityHtml(kv, "X").includes(t("pocketStopKnown", { stop: "X", date: kd }));
           // Koko tulostepolku: vahti tuntee tulostettavan pysäkin muutoksen.
           const orig = stopValidityInfo;
           stopValidityInfo = async (s, b, d) => { W([{ id: s, tulossa: true, voimaan: muutos, voimaanTarkka: true }]); return orig(s, b, d); };
@@ -1345,7 +1355,8 @@ async function a11yPerus(page) {
         const vr = vd.r || {};
         (!vd.puuttuu && vr.until === "until:" + vd.muutos && vr.approx === "approx:" + vd.arvio && vr.shownVahti === "shown:" + vd.oma
           && vr.shownOma === "shown:" + vd.oma && vr.ok === "ok:" + vd.T && vr.eiRivia === null && vr.mennyt === "ok:" + vd.T
-          && vr.vanha === null && vr.eiVahtia === null)
+          && vr.vanha === null && vr.eiVahtia === null && vr.kausi === "known:" + vd.oma && vr.kausiEiPaivaa === null && vr.kausiTekstit === true
+          && vr.vuorot === "known:" + vd.oma && vr.vuorotOhi === null)
           ? ok("palvelutiski: voimassaolon päättely (vahdin muutos, arvio, julisteen oma jakso, toistaiseksi, ei tietoa) oikein")
           : fail("palvelutiski: voimassaolon päättely: " + JSON.stringify(vd));
         (vd.kpl === 1 && vd.laji === "until" && vd.teksti.includes(vd.odMuutos) && vd.teksti.includes(vd.odAsti))
@@ -4345,6 +4356,34 @@ async function a11yPerus(page) {
     (qr && qr.length >= 2 && qr.every(Boolean))
       ? ok(`muutosvahti: erätulosteen jokaisessa julisteessa QR (${qr.length} julistetta)`)
       : fail("muutosvahti: erätulosteen julisteesta puuttuu QR: " + JSON.stringify(qr));
+    // Puuttuvat vuorot (Joensuu 12/2026): tarkistettavat pysäkit merkitään ja valitaan omalla napillaan, eivät vanhenevien mukana.
+    // Synteettinen raportti, jottei tulos riipu viikon ajosta.
+    await page.reload({ waitUntil: "networkidle2" });
+    await page.waitForFunction(() => document.querySelectorAll("#chgList li").length > 0, { timeout: 20000 }).catch(() => {});
+    const puute = await page.evaluate(async () => {
+      const orig = window.fetch, rivi = (id, x) => ({ id, name: id, code: "", lines: ["9"], depsNear: 5, depsFar: 5, tulossa: false, muuttunut: false, poikkeus: "", ...x });
+      const raportti = y => ({ ajettu: "2031-12-07T06:00:00.000Z", yhteenveto: { pysakkeja: 3, tulossa: 1, muuttunut: 0, voimaan: "2032-01-02", ...y },
+        pysakit: [rivi("A"), rivi("B", y.tarkista ? { puuttuvat: ["9", "11"], tiedossa: "2031-12-22" } : {}), rivi("C", { tulossa: true, voimaan: "2032-01-02" })] });
+      const aja = async j => {
+        window.fetch = (u, o) => (String(u).includes("docs/muutosvahti/") ? Promise.resolve(new Response(JSON.stringify(String(u).includes("index.json")
+          ? { kaupungit: { [cityKey]: j.yhteenveto } } : j), { status: 200 })) : orig.call(window, u, o));
+        document.getElementById("chgList").innerHTML = "";
+        bindChangesTab();
+        for (let i = 0; i < 100 && document.querySelectorAll("#chgList li").length !== 3; i++) await new Promise(r => setTimeout(r, 50));
+        const valitut = id => { document.getElementById(id).click(); return [...document.querySelectorAll("#chgList input:checked")].map(c => c.value).join(""); };
+        return { nappi: !document.getElementById("chgSelCheck").hidden, jarjestys: [...document.querySelectorAll("#chgList input")].map(c => c.value).join(""),
+          tarkista: valitut("chgSelCheck"), vanhenevat: valitut("chgSelSoon"), yhteenveto: document.getElementById("chgSummary").textContent,
+          merkit: [...document.querySelectorAll("#chgList .badge")].map(b => b.textContent) };
+      };
+      try {
+        const y = { tarkista: 1, puuttuvat: [{ pvm: "2031-12-22", linjat: ["9", "11"] }] };
+        return { on: await aja(raportti(y)), ei: await aja(raportti({})), teksti: puuttuvatVuorotTeksti(y), merkki: t("changesBadgeCheck", { lines: "9, 11" }) };
+      } finally { window.fetch = orig; }
+    });
+    (puute.on.nappi && puute.on.jarjestys === "CBA" && puute.on.tarkista === "B" && puute.on.vanhenevat === "C" && puute.on.merkit.includes(puute.merkki)
+      && puute.teksti && puute.on.yhteenveto.endsWith(puute.teksti) && !puute.ei.nappi && puute.ei.tarkista === "" && !puute.ei.yhteenveto.includes(puute.teksti))
+      ? ok(`muutosvahti: puuttuvien vuorojen pysäkit merkitään tarkistettaviksi ja valitaan omalla napillaan ("${puute.teksti.slice(0, 60)}…")`)
+      : fail("muutosvahti: puuttuvien vuorojen merkintä pielessä: " + JSON.stringify(puute));
     // Smoke on peräkkäinen ja tilallinen: palauta oletuskaupunki ja vihko-välilehti, muuten seuraava
     // tarkistus klikkaa piilotetun paneelin nappia (CI 2.9.2026: "Node is either not clickable").
     await page.goto(BASE + "/#/tulosteet/vihko", { waitUntil: "networkidle2" });
@@ -6253,6 +6292,40 @@ async function a11yPerus(page) {
   (staff.ruudut === 4 && staff.arvot.every(v => v && v !== "…") && staff.rivit >= 5 && staff.valikko === "tilanne")
     ? ok(`henkilöstö (Lappeenranta): ${staff.ruudut} tilaruutua täynnä (${staff.arvot.join(" / ")}), ${staff.rivit} toimintoa`)
     : fail("henkilöstö: tilanne-näkymä vajaa: " + JSON.stringify(staff));
+  // Puuttuva kausi (Salo 6.12.2026: 859/859 "muuttuu", "Tulosta uudet julisteet etukäteen"): ruutu ja etusivun nosto eivät kehota
+  // tulostamaan eivätkä näytä vihreää. Synteettinen yhteenveto, jottei tulos riipu viikon ajosta; fetch palautetaan lopuksi.
+  const kausi = await page.evaluate(async () => {
+    const orig = window.fetch, tulos = {};
+    const loppuu = "2031-12-31", teksti = t("seasonMissing", { date: fmtDateLong(loppuu) });
+    const kaupunki = { ajettu: "2031-12-07T06:00:00.000Z", pysakkeja: 100, tulossa: 0, muuttunut: 0, poikkeus: 0, voimaan: null };
+    const aja = async c => {
+      window.fetch = (u, o) => (String(u).includes("docs/muutosvahti/index.json")
+        ? Promise.resolve(new Response(JSON.stringify({ kaupungit: { [cityKey]: c } }), { status: 200 })) : orig.call(window, u, o));
+      await viewStaff();
+      for (let i = 0; i < 100 && (document.querySelector("#stPosters .st-v")?.textContent || "…") === "…"; i++) await new Promise(r => setTimeout(r, 50));
+      const el = document.getElementById("stPosters");
+      return { luokat: el.className, arvo: el.querySelector(".st-v").textContent, selite: el.querySelector(".st-d").textContent };
+    };
+    try {
+      tulos.puuttuu = await aja({ ...kaupunki, kausiPuuttuu: true, kausiLoppuu: loppuu });
+      tulos.muuttunut = await aja({ ...kaupunki, muuttunut: 5, kausiPuuttuu: true, kausiLoppuu: loppuu });
+      tulos.normaali = await aja(kaupunki);
+      const y = { tarkista: 7, puuttuvat: [{ pvm: "2031-12-22", linjat: ["9", "11"] }, { pvm: loppuu, linjat: ["4"] }] };
+      tulos.vuorot = await aja({ ...kaupunki, ...y });
+      tulos.vuorotJaTulossa = await aja({ ...kaupunki, ...y, tulossa: 5, voimaan: loppuu });
+      tulos.vuorotTeksti = t("depsMissingMany", { n: 3, date: fmtDateLong("2031-12-22") }) + " " + t("depsMissingShort"); tulos.tarkista = t("staffPostersCheck", { n: 7 });
+    } finally { window.fetch = orig; }
+    return { ...tulos, teksti, kehotus: t("seasonWait"), odota: t("staffPostersWait"), ok: t("staffPostersOk") };
+  });
+  (kausi.puuttuu.selite === kausi.teksti + " " + kausi.kehotus && kausi.puuttuu.arvo === kausi.odota && !/st-ok/.test(kausi.puuttuu.luokat)
+    && kausi.muuttunut.selite.endsWith(kausi.teksti) && /5/.test(kausi.muuttunut.arvo) && /st-warn/.test(kausi.muuttunut.luokat)
+    && kausi.normaali.arvo === kausi.ok && /st-ok/.test(kausi.normaali.luokat) && !kausi.normaali.selite.includes(kausi.teksti))
+    ? ok(`henkilöstö: puuttuva kausi näkyy odotuksena, ei tulostuskehotuksena ("${kausi.puuttuu.arvo}")`)
+    : fail("henkilöstö: puuttuvan kauden tila väärin: " + JSON.stringify(kausi));
+  (kausi.vuorot.arvo === kausi.tarkista && kausi.vuorot.selite === kausi.vuorotTeksti && /st-soon/.test(kausi.vuorot.luokat) && /7/.test(kausi.vuorot.arvo)
+    && /5/.test(kausi.vuorotJaTulossa.arvo) && kausi.vuorotJaTulossa.selite.endsWith(kausi.vuorotTeksti) && kausi.normaali.selite !== kausi.vuorotTeksti)
+    ? ok(`henkilöstö: puuttuvat vuorot näkyvät tarkistettavina ("${kausi.vuorot.arvo}")`)
+    : fail("henkilöstö: puuttuvien vuorojen tila väärin: " + JSON.stringify(kausi));
   // Kaikkien linjojen vihko (täysauditointi 27.9.2026): (1) SaiPan ottelubussit (CONFIG.eventLines) näkyivät
   // viikoittaisina "To"/"La"-vuoroina, vaikka ne ajetaan vain ottelupäivinä: niitä ei tarjota tulosteille.
   // (2) Silmukkalinjan 120 molemmat suunnat saivat saman otsikon "Joutseno linja-autoasema → Joutseno
@@ -6425,7 +6498,7 @@ async function a11yPerus(page) {
         ? ok(`kaupungin näkymä (${tk}): työjonossa ${e.avoimet} uusittavaa (vanhentunut ${e.mu}, erääntyy ${e.eraantyy}, myöhässä ${e.myohassa}), ajan tasalla ${e.valmis}; rivit linkittävät pysäkkiin`)
         : fail(`kaupungin näkymä (${tk}): työjono eri kuin JSONista laskettu: ` + JSON.stringify({ odotus: e, sivu: tj }));
 
-      // CSV: ladattu tiedosto siepataan sivulla (ei levylle): BOM, 12 saraketta, rivi per näkyvä juliste.
+      // CSV: ladattu tiedosto siepataan sivulla (ei levylle): BOM, 13 saraketta, rivi per näkyvä juliste.
       const csv = await page.evaluate(async () => {
         const oCreate = URL.createObjectURL, oClick = HTMLAnchorElement.prototype.click;
         let blob = null, nimi = "";
@@ -6437,10 +6510,10 @@ async function a11yPerus(page) {
         const tavut = new Uint8Array(await blob.arrayBuffer());
         const teksti = new TextDecoder().decode(tavut);
         const rivit = teksti.split("\r\n").filter(Boolean);
-        return { nimi, bom: tavut[0] === 0xEF && tavut[1] === 0xBB && tavut[2] === 0xBF, rivit: rivit.length, sarakkeet: rivit[0].split(";").length };
+        return { nimi, bom: tavut[0] === 0xEF && tavut[1] === 0xBB && tavut[2] === 0xBF, rivit: rivit.length, sarakkeet: rivit[0].split(";").length, vuorot: rivit[0].includes("Tarkista linjojen vuorot") };
       });
-      (csv && csv.bom && csv.sarakkeet === 12 && csv.rivit === e.avoimet + 1 && new RegExp(`^uusintapainatukset-${tk}-\\d{4}-\\d{2}-\\d{2}\\.csv$`).test(csv.nimi))
-        ? ok(`kaupungin näkymä (${tk}): uusintapainatuslistan CSV ${csv.rivit - 1} riviä, 12 saraketta, UTF-8 BOM (${csv.nimi})`)
+      (csv && csv.bom && csv.sarakkeet === 13 && csv.vuorot && csv.rivit === e.avoimet + 1 && new RegExp(`^uusintapainatukset-${tk}-\\d{4}-\\d{2}-\\d{2}\\.csv$`).test(csv.nimi))
+        ? ok(`kaupungin näkymä (${tk}): uusintapainatuslistan CSV ${csv.rivit - 1} riviä, 13 saraketta, UTF-8 BOM (${csv.nimi})`)
         : fail(`kaupungin näkymä (${tk}): CSV pielessä: ` + JSON.stringify({ odotus: e.avoimet, csv }));
 
       // Mitä palvelu esti = tulossa-pysäkit, joita ei ole jo merkitty vanhentuneiksi (ajojakso on oletusjakso).
