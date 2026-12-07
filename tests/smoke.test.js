@@ -6510,9 +6510,9 @@ async function a11yPerus(page) {
         const tavut = new Uint8Array(await blob.arrayBuffer());
         const teksti = new TextDecoder().decode(tavut);
         const rivit = teksti.split("\r\n").filter(Boolean);
-        return { nimi, bom: tavut[0] === 0xEF && tavut[1] === 0xBB && tavut[2] === 0xBF, rivit: rivit.length, sarakkeet: rivit[0].split(";").length };
+        return { nimi, bom: tavut[0] === 0xEF && tavut[1] === 0xBB && tavut[2] === 0xBF, rivit: rivit.length, sarakkeet: rivit[0].split(";").length, vuorot: rivit[0].includes("Tarkista linjojen vuorot") };
       });
-      (csv && csv.bom && csv.sarakkeet === 12 && csv.rivit === e.avoimet + 1 && new RegExp(`^uusintapainatukset-${tk}-\\d{4}-\\d{2}-\\d{2}\\.csv$`).test(csv.nimi))
+      (csv && csv.bom && csv.sarakkeet === 13 && csv.vuorot && csv.rivit === e.avoimet + 1 && new RegExp(`^uusintapainatukset-${tk}-\\d{4}-\\d{2}-\\d{2}\\.csv$`).test(csv.nimi))
         ? ok(`kaupungin näkymä (${tk}): uusintapainatuslistan CSV ${csv.rivit - 1} riviä, 12 saraketta, UTF-8 BOM (${csv.nimi})`)
         : fail(`kaupungin näkymä (${tk}): CSV pielessä: ` + JSON.stringify({ odotus: e.avoimet, csv }));
 
