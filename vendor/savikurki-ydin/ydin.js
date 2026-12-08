@@ -1212,7 +1212,7 @@
         <p>Asiakkaan tiedot viedään pyynnöstä avoimissa muodoissa (esimerkiksi JSON-tiedostoina) 30 päivän kuluessa, ja ne säilytetään 60 päivää sopimuksen päättymisestä.</p>`,
         lahde([LUOTTAMUS + 'jatkuvuus/', 'savikurki.fi/luottamus/jatkuvuus'], [LUOTTAMUS + 'tietosuoja/', 'savikurki.fi/luottamus/tietosuoja']))}
       ${laatikko('tekoaly', 'Tekoäly', `<p>Palvelut eivät kutsu pilvipohjaista tekoälymallia ajon aikana (koodi tarkistettu 5.10.2026). Tekoäly ei tee päätöksiä kuntalaisesta, hakijasta tai työntekijästä: palvelu näyttää, laskee ja muistuttaa, ja ihminen päättää.</p>
-        <p>Koodia kirjoitetaan Anthropicin Claude-mallilla. Se on työkalu, ei osa palvelua, ja muutos tulee tuotantoon vain ihmisen erillisellä hyväksynnällä.</p>`,
+        <p>Koodia kirjoitetaan Anthropicin Claude-mallilla. Se on työkalu, ei osa palvelua. Muutos tulee tuotantoon toimitusjohtajan hyväksynnällä tai hänen ennalta hyväksymillään ehdoilla.</p>`,
         lahde([LUOTTAMUS + 'tekoaly/', 'savikurki.fi/luottamus/tekoaly']))}
       ${laatikko('dokumentaatio', 'Dokumentaatio hankintaa varten', `<p>Tarjousta varten on tietoturva- ja tietosuojaselvitys, jossa on kysymykset ja vastaukset kunnan tavallisimpiin kysymyksiin.</p>
         <p>Yhtiöllä ei ole omaa sertifikaattia (esimerkiksi ISO 27001) eikä ulkopuolista tietoturva-auditointia. Alustatoimittaja Cloudflare ilmoittaa ylläpitävänsä ISO 27001-, ISO 27701-, ISO 27018- ja SOC 2 Type II -validoinnit.</p>
