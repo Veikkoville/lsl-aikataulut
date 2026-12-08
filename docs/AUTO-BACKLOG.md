@@ -360,7 +360,7 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       Refereriin (ks. HUOM `handleFeedbackList`issa). Todennus: uusi rivi worker/write-guard.test.js:ään:
       oikea avain otsakkeessa 200, väärä 403, ilman avainta 403, query-avain toimii yhä.
       (agentin ehdotus 2026-10-06, lähde: koodi/HUOM worker.js) (PR, 2026-10-06)
-- [ ] README.md: lisää Ominaisuudet-osioon lyhyt kohta pysäkkimonitorista (`#/monitori/<pysäkkiId>`):
+- [x] (PR, 2026-12-08) README.md: lisää Ominaisuudet-osioon lyhyt kohta pysäkkimonitorista (`#/monitori/<pysäkkiId>`):
       koko ruudun live-lähtötaulu, jonka kaupunki voi avata infonäytölle tai kioskiselaimeen ilman
       ylläpitoa. Todennus: kohta näkyy README.md:ssä, URL-muoto täsmää index.html:n reittiin ja
       kohdassa ei ole hintoja. (agentin ehdotus 2026-10-06, lähde: signaalit 2025-05-27 ja 2023-12-20,
