@@ -7,7 +7,7 @@ tarkisteet tähän tiedostoon.
 
 | Tiedosto | SHA-256 |
 |---|---|
-| `ydin.js` | `38ba686396f2c2650d895556be356a5934cbb0cb1969c950503a7fd296da43f2` |
+| `ydin.js` | `023fc5c700ab8ad42a4e48b4829f133c735497bafb3f461225209e2ea27bfa90` |
 | `ydin.css` | `43dcb352ab44a19c73466a64627ba96d6bc2cbee68a9fc627804e502e24e66fd` |
 
 Kopioitu 27.9.2026, päivitetty 1.11.2026 ytimen masteriin 42137bf (Säännöt-haku ja tilasuodatin, esittelytila vain
