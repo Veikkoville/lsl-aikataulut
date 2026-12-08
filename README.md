@@ -59,6 +59,12 @@ tasalla ilman ylläpitoa.
   julisteet ovat vanhentuneet tai vanhenemassa ja tulostaa juuri ne. Yhden viikon poikkeukset (esim.
   syysloma) eivät hälytä: ne eivät muuta julistetta pysyvästi, ja koulupäivien ja loma-ajan
   vuorot tulostuvat omina lohkoinaan, kun ne osuvat tulostusikkunaan
+- **Pysäkkimonitori infonäytölle** (`#/monitori/<pysäkkiId>`, esim. `#/monitori/Lahti:103614`):
+  koko ruudun live-lähtötaulu, jonka kaupunki voi avata infonäytölle tai kioskiselaimeen ilman
+  ylläpitoa. Taulu päivittyy itse ja kertoo, jos verkkoyhteys katkeaa; pysäkkiä koskevat häiriöt
+  sekä pyhä- ja lomarivi näkyvät taulun alla. Osoitteeseen lisätty `?eink=1`
+  (`#/monitori/<pysäkkiId>?eink=1`) antaa e-paper-näytölle harmaasävyn ilman animaatioita ja
+  sekunteja. Linkki monitoriin on pysäkkisivulla.
 - Asennettavissa puhelimen kotinäytölle (PWA)
 
 ## Käyttöönotto
