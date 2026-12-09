@@ -319,6 +319,20 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       vihreä viikkoajossa · tarkistus 2026-12-10 (pisteet ja mittari: CoS 10.10., tarkennettu 26.11.)
       Oikea data: Lahden vilkkaimmalla pysäkillä ja kaksikielisen kaupungin pysäkillä tuotantodatalla 1920x1080:
       viimeinen rivi ja alatunniste kokonaan ruudussa (getBoundingClientRect), kaksikielisessä otsikko vaihtuu fi/sv.
+- [x] index.html: monitori valmiiksi infonäytölle, vaihe 3: rivimäärä ruudun korkeudesta ja LÄHTEE-otsikko oikeaan
+      sarakkeeseen (monitoririvin kohta 1). Taulun viimeiset rivit piilotetaan, kunnes sivu ei vieri; otsikko oikealle
+      reunalle kuten aikasolut. Todennus: smoke 1920x1080 (ei vieritystä, viimeinen rivi ja alatunniste ruudussa).
+      (kärkivuoro 2026-12-09, lähde: teema 9 ja HILMA-signaali infonäytöistä)
+      Pisteet: arvo 3/3 · kiire 1/3 · työ S · myynti 2/3 · uutuus 1/2 = 9
+      Mittari: monitorin avaukset (view-tapahtuma monitori, admin-tilasto) ja prod-smoke vihreä viikkoajossa
+      · tarkistus 2027-01-11
+      Oikea data: Lahden Kansanopisto E (103614) ja Anianmetsä I (88993) 1920x1080 ja 1366x768: alatunniste ruudussa. (PR, 2026-12-09; kärkivuoro)
+- [ ] index.html: monitori valmiiksi infonäytölle, vaihe 4: kaksikielisessä kaupungissa otsikot vuorottelevat fi/sv 10 s
+      välein (monitoririvin kohta 2; ilman animaatiota, ei e-paper-tilassa useammin kuin 60 s). Todennus: smoke
+      kaksikielisessä kaupungissa, otsikon kieli vaihtuu fi -> sv. (agentin ehdotus 2026-12-09, lähde: teema 9)
+      Pisteet: arvo 2/3 · kiire 1/3 · työ S · myynti 2/3 · uutuus 2/2 = 8
+      Mittari: monitorin avaukset (view-tapahtuma monitori, admin-tilasto) · tarkistus 2027-01-11
+      Oikea data: kaksikielisen kaupungin pysäkillä tuotantodatalla otsikko vaihtuu fi/sv.
 - [x] index.html: monitori valmiiksi infonäytölle, vaihe 1: `?eink=1` e-paper-näytöille (kärkivuoro, vaihe 1 yllä olevasta
       monitoririvistä; sen kohdat 1-3 jäävät sen avoimiksi vaiheiksi). `#/monitori/<id>?eink=1` lisää body-luokan
       `monitor-eink`: harmaasävy, animaatiot ja siirtymät pois, kello ilman sekunteja, linjamerkille reunus. Todennus: smoke

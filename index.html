@@ -714,7 +714,9 @@
   .m-line { width: 1%; white-space: nowrap; }
   .monitor .badge { font-size: clamp(1.1rem, 3.4vw, 2.3rem); padding: 0.1em 0.45em; }
   .m-dest { overflow: hidden; text-overflow: ellipsis; }
-  td.m-when { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--wmed); }
+  td.m-when, .m-table thead th.m-when { text-align: right; }
+  td.m-when { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--wmed); }
+  .m-table tbody tr[hidden] { display: none; }
   .m-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center;
     gap: 1rem; padding-top: 0.8rem; flex-wrap: wrap; }
   a.m-exit { color: var(--blue); text-decoration: none; padding: 0.5rem 0.9rem;
@@ -15724,6 +15726,15 @@ async function viewMonitor(stopId) {
     }).join("");
   };
 
+  // Rivimäärä ruudun korkeudesta: piilota taulun viimeisiä rivejä, kunnes sivu ei vieri (alatunniste ja
+  // poistumislinkki jäävät kokonaan ruutuun, esim. 1920x1080). Vähintään yksi rivi jää aina näkyviin.
+  const fitMonitorRows = () => {
+    const rows = [...document.querySelectorAll("#mRows tr")];
+    rows.forEach(r => { r.hidden = false; });
+    let n = rows.length;
+    while (n > 1 && document.documentElement.scrollHeight > window.innerHeight + 1) rows[--n].hidden = true;
+  };
+
   let stop, cachedAt;
   try { ({ stop, cachedAt } = await fetchStop()); }
   catch (err) { if (!navStale(nav)) showError(err); return; }
@@ -15761,9 +15772,13 @@ async function viewMonitor(stopId) {
     }
   };
   tickClock();
-  fillMonitorAlerts(stop);
-  fillLomaNotice(document.getElementById("mLoma"), stopId);
-  fillPyhaNotice(document.getElementById("mLoma"), stopId);
+  fitMonitorRows();
+  Promise.allSettled([
+    fillMonitorAlerts(stop),
+    fillLomaNotice(document.getElementById("mLoma"), stopId),
+    fillPyhaNotice(document.getElementById("mLoma"), stopId),
+  ]).then(fitMonitorRows);
+  window.addEventListener("resize", fitMonitorRows);
   monitorTimer = setInterval(tickClock, 1000);
   requestWakeLock();
 
@@ -15776,8 +15791,11 @@ async function viewMonitor(stopId) {
       if (live) live.innerHTML = liveStatusHtml(fresh.cachedAt);
       await fillMonitorAlerts(fresh.stop);
       // Infonäyttö voi olla auki viikkoja: lomarivi päivittyy päivän vaihtuessa (muuten välimuistista).
-      fillLomaNotice(document.getElementById("mLoma"), stopId);
-      fillPyhaNotice(document.getElementById("mLoma"), stopId);
+      await Promise.allSettled([
+        fillLomaNotice(document.getElementById("mLoma"), stopId),
+        fillPyhaNotice(document.getElementById("mLoma"), stopId),
+      ]);
+      fitMonitorRows();
     } catch (err) { /* verkkohikka ilman cachea: säilytetään edelliset, yritetään 30 s päästä */ }
   };
   refreshTimer = setInterval(refreshNow, 30000);

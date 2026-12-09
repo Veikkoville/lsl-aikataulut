@@ -3729,6 +3729,31 @@ async function a11yPerus(page) {
       : fail(`monitori ?eink=1: odotettu tila puuttuu (ilman parametria pois ${einkOff}, ${JSON.stringify(einkInfo)})`);
     await page.goto(BASE + "/" + monitorHref, { waitUntil: "networkidle2" });
     await expect("#mRows tr", "monitori: lähtötaulu latautuu uudelleen ilman eink-parametria");
+    // Infonäyttö 1920x1080: sivu ei vieri, viimeinen näkyvä rivi ja alatunniste ovat kokonaan ruudussa, LÄHTEE-otsikko
+    // samassa sarakkeessa ja samalla reunalla kuin aikasolut. Assertoi geometriaa, ei tekstiä.
+    const vpEnnen = page.viewport();
+    await page.setViewport({ width: 1920, height: 1080 });
+    await page.goto(BASE + "/" + monitorHref, { waitUntil: "networkidle2" });
+    await expect("#mRows tr", "monitori 1920x1080: lähtötaulu latautuu");
+    const monFit = await page.evaluate(() => {
+      const vis = [...document.querySelectorAll("#mRows tr")].filter(r => !r.hidden);
+      const last = vis[vis.length - 1].getBoundingClientRect();
+      const foot = document.querySelector(".m-foot").getBoundingClientRect();
+      const th = document.querySelector(".m-table thead th.m-when").getBoundingClientRect();
+      const td = document.querySelector("#mRows td.m-when");
+      return {
+        noScroll: document.documentElement.scrollHeight <= window.innerHeight + 1,
+        lastIn: last.bottom <= window.innerHeight, footIn: foot.bottom <= window.innerHeight,
+        footBelowRows: foot.top >= last.bottom - 1,
+        alignRight: !td || Math.abs(th.right - td.getBoundingClientRect().right) < 2,
+      };
+    });
+    (monFit.noScroll && monFit.lastIn && monFit.footIn && monFit.footBelowRows && monFit.alignRight)
+      ? ok("monitori 1920x1080: rivimäärä sovitettu ruutuun, alatunniste näkyvissä, LÄHTEE oikeassa sarakkeessa")
+      : fail(`monitori 1920x1080: leikkautuu tai otsikko ei kohdistu ${JSON.stringify(monFit)}`);
+    await page.setViewport(vpEnnen || { width: 1280, height: 800 });
+    await page.goto(BASE + "/" + monitorHref, { waitUntil: "networkidle2" });
+    await expect("#mRows tr", "monitori: lähtötaulu latautuu viewportin palautuksen jälkeen");
     // Häiriöbanneri: testikoukku window.__hairioTesti syöttää pysäkkiä koskevan häiriön ja pysäkkiä koskemattoman
     // häiriön; refreshNow täyttää bannerin. Vain pysäkin häiriö näkyy; tyhjällä listalla banneria ei ole. Rakenne, ei teksti.
     const monStopId = decodeURIComponent(stopHref.replace("#/pysakki/", "").split("?")[0]);
