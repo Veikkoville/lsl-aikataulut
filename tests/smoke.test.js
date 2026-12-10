@@ -2235,6 +2235,20 @@ async function a11yPerus(page) {
     ? ok("palvelutiski B4: Hämeenlinnan tiski avautuu linja-autoaseman viiteen paikallispysäkkiin (kaksi emoasemaa), ei tulolaituriin; kaikilla kaupungeilla kotipysäkki id:llä")
     : fail("palvelutiski B4: kotipysäkki: " + JSON.stringify(b4));
 
+  // Varapysäkki (Kotka 12/2026: K3:n vuorot siirretty K3X:lle): tiski avaa pysäkin, jolta lähtee, ja palaa ensisijaiseen.
+  const vara = await page.evaluate(() => {
+    const now = 1796900000, r = [{ gtfsId: "R" }], dep = (min) => [{ serviceDay: now - 600, scheduledDeparture: 600 + min * 60 }];
+    const k3 = n => ({ gtfsId: "K3", routes: r, next: n }), k3x = n => ({ gtfsId: "K3X", routes: r, next: n });
+    const pick = list => (deskPickLive(list, now) || {}).gtfsId || null;
+    return { siirto: pick([k3([]), k3x(dep(10))]), ohi: pick([k3(dep(20)), k3x([])]), molemmat: pick([k3(dep(90)), k3x(dep(5))]),
+      ilta: pick([k3(dep(500)), k3x(dep(15))]), yo: pick([k3(dep(300)), k3x([])]), tyhja: pick([k3([]), k3x([])]),
+      eiLinjoja: pick([{ gtfsId: "K3", routes: [], next: dep(5) }]), kotka: CONFIGS.kotka.deskHomeStop.ids };
+  });
+  (vara.siirto === "K3X" && vara.ohi === "K3" && vara.molemmat === "K3" && vara.ilta === "K3X" && vara.yo === "K3"
+    && vara.tyhja === "K3" && vara.eiLinjoja === null && (vara.kotka || []).length === 2)
+    ? ok("palvelutiski: varapysäkki avautuu, kun ensisijaiselta ei lähde vuoroa, ja tiski palaa ensisijaiseen siirron jälkeen")
+    : fail("palvelutiski: varapysäkki: " + JSON.stringify(vara));
+
   // B6: Joensuun vyöhykehinnat tiskille (deskOnly: ei #/liput-sivua) ja reittivastauksen hintarivi vyöhykkeittäin.
   const b6j = await page.evaluate(() => {
     const f = CONFIGS.joensuu && CONFIGS.joensuu.fares;
