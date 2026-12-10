@@ -15651,6 +15651,15 @@ function monitorAlertsHtml(alerts) {
   return (alerts || []).slice(0, 2).map(a => `<div class="m-alert sev-${esc(a.alertSeverityLevel)}" data-m-alert>${icon("warning")} <strong>${esc(a.alertHeaderText || t("alertDefault"))}</strong></div>`).join("");
 }
 
+// Kaksikielisen kaupungin monitorin sarakeotsikoiden kieli kellonajasta: fi 10 s, sv 10 s, ...
+// E-paper-tilassa 60 s välein, ettei näyttö päivity turhaan.
+function monitorHeadLang(ms, eink) {
+  return Math.floor(ms / (eink ? 60000 : 10000)) % 2 ? "sv" : "fi";
+}
+function monitorHeadHtml(l) {
+  return `<tr data-lang="${l}"><th>${tIn(l, "thLine")}</th><th>${tIn(l, "thDest")}</th><th class="m-when">${tIn(l, "thDeparts")}</th></tr>`;
+}
+
 async function viewMonitor(stopId) {
   const nav = navSeq;
   if (!PROXY_URL && !apiKey) { redirectHash("#/asetukset"); return; }
@@ -15752,7 +15761,7 @@ async function viewMonitor(stopId) {
         <div class="m-clock" id="mClock" aria-hidden="true"></div>
       </div>
       <table class="m-table">
-        <thead><tr><th>${t("thLine")}</th><th>${t("thDest")}</th><th class="m-when">${t("thDeparts")}</th></tr></thead>
+        <thead id="mHead">${monitorHeadHtml(lang)}</thead>
         <tbody id="mRows">${rowsHtml(stop)}</tbody>
       </table>
       <div id="mAlerts" class="m-alerts"></div>
@@ -15769,6 +15778,12 @@ async function viewMonitor(stopId) {
       const d = new Date();
       el.textContent = (eink ? [d.getHours(), d.getMinutes()] : [d.getHours(), d.getMinutes(), d.getSeconds()])
         .map(n => String(n).padStart(2, "0")).join(":");
+    }
+    // Kaksikielisessä kaupungissa sarakeotsikot vuorottelevat fi/sv (vain tekstin vaihto, ei animaatiota).
+    const head = document.getElementById("mHead");
+    if (head && (laatuKaksikielinen() || window.__kaksikielinenTesti === true)) {
+      const l = monitorHeadLang(Date.now(), eink);
+      if (head.firstElementChild?.dataset.lang !== l) head.innerHTML = monitorHeadHtml(l);
     }
   };
   tickClock();

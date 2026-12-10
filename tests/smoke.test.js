@@ -3754,6 +3754,29 @@ async function a11yPerus(page) {
     await page.setViewport(vpEnnen || { width: 1280, height: 800 });
     await page.goto(BASE + "/" + monitorHref, { waitUntil: "networkidle2" });
     await expect("#mRows tr", "monitori: lähtötaulu latautuu viewportin palautuksen jälkeen");
+    // Kaksikielisen kaupungin sarakeotsikot vuorottelevat fi/sv 10 s välein. Lahti on yksikielinen, joten
+    // kaksikielisyys pakotetaan testikoukulla; kello siirretään kahteen eri 10 s jaksoon. Rakenne, ei teksti.
+    const monKieli = await page.evaluate(async () => {
+      const lue = () => document.querySelector("#mHead tr")?.dataset.lang;
+      const odota = ms => new Promise(r => setTimeout(r, ms));
+      const res = { ennen: lue(), puhdas: [monitorHeadLang(0, false), monitorHeadLang(10000, false), monitorHeadLang(20000, false), monitorHeadLang(59999, true), monitorHeadLang(60000, true)] };
+      const realNow = Date.now;
+      try {
+        window.__kaksikielinenTesti = true;
+        Date.now = () => 40000;   // parillinen jakso -> fi
+        await odota(1300);
+        res.fi = lue();
+        Date.now = () => 50000;   // pariton jakso -> sv
+        await odota(1300);
+        res.sv = lue();
+        res.th = document.querySelectorAll("#mHead th").length;
+      } finally { Date.now = realNow; delete window.__kaksikielinenTesti; document.getElementById("mHead").innerHTML = monitorHeadHtml(lang); }
+      return res;
+    });
+    (monKieli.ennen === undefined || monKieli.ennen === "fi" || monKieli.ennen === "sv") &&
+      JSON.stringify(monKieli.puhdas) === '["fi","sv","fi","fi","sv"]' && monKieli.fi === "fi" && monKieli.sv === "sv" && monKieli.th === 3
+      ? ok("monitori: kaksikielisessä kaupungissa sarakeotsikot vuorottelevat fi/sv")
+      : fail(`monitori: otsikoiden kielenvaihto väärin ${JSON.stringify(monKieli)}`);
     // Häiriöbanneri: testikoukku window.__hairioTesti syöttää pysäkkiä koskevan häiriön ja pysäkkiä koskemattoman
     // häiriön; refreshNow täyttää bannerin. Vain pysäkin häiriö näkyy; tyhjällä listalla banneria ei ole. Rakenne, ei teksti.
     const monStopId = decodeURIComponent(stopHref.replace("#/pysakki/", "").split("?")[0]);

@@ -327,7 +327,7 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       Mittari: monitorin avaukset (view-tapahtuma monitori, admin-tilasto) ja prod-smoke vihreä viikkoajossa
       · tarkistus 2027-01-11
       Oikea data: Lahden Kansanopisto E (103614) ja Anianmetsä I (88993) 1920x1080 ja 1366x768: alatunniste ruudussa. (PR, 2026-12-09; kärkivuoro)
-- [ ] index.html: monitori valmiiksi infonäytölle, vaihe 4: kaksikielisessä kaupungissa otsikot vuorottelevat fi/sv 10 s
+- [x] (PR, 2026-12-10) index.html: monitori valmiiksi infonäytölle, vaihe 4: kaksikielisessä kaupungissa otsikot vuorottelevat fi/sv 10 s
       välein (monitoririvin kohta 2; ilman animaatiota, ei e-paper-tilassa useammin kuin 60 s). Todennus: smoke
       kaksikielisessä kaupungissa, otsikon kieli vaihtuu fi -> sv. (agentin ehdotus 2026-12-09, lähde: teema 9)
       Pisteet: arvo 2/3 · kiire 1/3 · työ S · myynti 2/3 · uutuus 2/2 = 8
