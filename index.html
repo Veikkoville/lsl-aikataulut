@@ -3587,7 +3587,9 @@ const CONFIGS = {
     // Kauppatori Keskuskatua (64 m), mutta sen kaikki vuorot päättyvät Kantasataman terminaaliin 350 m päässä, joten
     // tiskin lähtölista oli tyhjä (mitattu 4.10.2026). Kirkkokadulta lähtevät linjat ulospäin. Lähde: asiakaspalvelupisteiden
     // selvitys 4.10.2026 (cc-raportit, luku 3) ja Villen päätökset 4.10.2026.
-    deskHomeStop: { id: "Kotka:155501", name: "Kauppatori Kirkkokatu" },
+    // Varapysäkki Kirkkokatu/ Laivurinkatu (K3X, 161 m): syötteessä 9.-23.12.2026 K3:n vuorot lähtevät sieltä ja K3:lla
+    // on 0 lähtöä (mitattu 10.12.2026, datavahti). Tiski valitsee itse sen, jolta lähtee (deskPickLive).
+    deskHomeStop: { ids: ["Kotka:155501", "Kotka:7217000"], name: "Kauppatori Kirkkokatu" },
     // Palvelutiskin pikakohteet (erä B 4.10.2026): asemat rata.digitraffic.fi:n asemametatiedoista, sairaalat ja torit
     // Digitransitin geokooderista (luettu 4.10.2026). Nimi näkyy napissa ja reittihaun määränpäänä.
     deskQuick: [{ k: "station", lat: 60.46439, lon: 26.92861 }, { k: "hospital", fi: "Keskussairaala", lat: 60.47803, lon: 26.91204 }, { k: "center", lat: 60.46697, lon: 26.94559 }],
@@ -19004,6 +19006,7 @@ const DESK_TERM_DEPS_QUERY = `query ($ids: [String], $n: Int, $range: Int) {
 // Kotipysäkki id:llä (CONFIG.deskHomeStop.id/ids): pysäkki linjoineen ja sen emoasema pysäkkeineen.
 const DESK_HOME_IDS_QUERY = `query ($ids: [String]) {
   stops(ids: $ids) { gtfsId name@L code lat lon routes { gtfsId shortName longName@L }
+    next: stoptimesWithoutPatterns(numberOfDepartures: 1, timeRange: 86400, omitNonPickups: true) { scheduledDeparture serviceDay }
     parentStation { gtfsId name@L lat lon stops { gtfsId name@L code platformCode lat lon routes { gtfsId shortName longName@L } } } }
 }`;
 const DESK_STATION_QUERY = `query ($id: String!) {
@@ -19849,8 +19852,19 @@ function deskPinnedStop() {
   try { const o = JSON.parse(localStorage.getItem(deskPinKey()) || "null"); return (o && o.name) ? o : null; }
   catch (e) { return null; }
 }
+// Varapysäkki: tietöiden ajaksi pysäkin vuorot siirretään toiselle tunnukselle (Kotka 9.-23.12.2026: Kauppatori
+// Kirkkokatu K3 -> Kirkkokatu/ Laivurinkatu K3X, K3:lla 0 lähtöä). Tiski avaa listan ensimmäisen pysäkin, jolta lähtee
+// vuoro kolmen tunnin sisällä, muuten sen, jonka seuraava lähtö on aikaisin, ja palaa itsestään ensisijaiseen.
+function deskPickLive(stops, nowSec) {
+  const live = (stops || []).filter(s => s && (s.routes || []).length);
+  if (!live.length) return null;
+  const now = nowSec == null ? Date.now() / 1000 : nowSec;
+  const next = s => { const x = (s.next || [])[0]; return x ? x.serviceDay + x.scheduledDeparture : Infinity; };
+  return live.find(s => next(s) - now <= 3 * 3600) || live.reduce((a, b) => (next(b) < next(a) ? b : a));
+}
 // Kotipysäkki id:llä. terminal: id:n emoasema (yksi asema), usean id:n emoasemat yhdessä (Hämeenlinna), tai jos
 // emoasemaa ei ole, saman nimiset pysäkit 400 m:n säteellä ensimmäisestä id:stä (Mikkeli, Turku). null = nimihakuun.
+// Ilman terminal-lippua ids on varapysäkkien lista (deskPickLive).
 async function deskHomeById(cfg) {
   const ids = (cfg.ids || (cfg.id ? [cfg.id] : [])).filter(Boolean);
   if (!ids.length) return null;
@@ -19859,7 +19873,7 @@ async function deskHomeById(cfg) {
   const found = (d.stops || []).filter(Boolean);
   if (!found.length) return null;
   const a = found[0];
-  if (!cfg.terminal) return (a.routes || []).length ? a : null;
+  if (!cfg.terminal) return deskPickLive(found);
   const stations = [];
   for (const s of found) if (s.parentStation && !stations.some(x => x.gtfsId === s.parentStation.gtfsId)) stations.push(s.parentStation);
   if (stations.length === 1) return deskTerminalObj(stations[0].gtfsId, cfg.title || stations[0].name, stations[0].stops, stations[0], false);

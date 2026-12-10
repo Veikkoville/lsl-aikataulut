@@ -82,8 +82,18 @@ const has = (res, level, re) => res.some(r => r.level === level && re.test(r.che
   tarkista("tiskin oletuspysäkki puuttuu = FAIL", has(evaluate("testi", cfg(), s, ctx()), "FAIL", /tiskin oletuspysäkki Testi:100/));
   const s2 = snap(); s2.stops["Testi:100"] = { found: true, name: "Tori A", deps: 0 };
   tarkista("tiskin oletuspysäkillä 0 lähtöä = FAIL", has(evaluate("testi", cfg(), s2, ctx()), "FAIL", /tiskin oletuspysäkki.*0 lähtöä/));
-  const c3 = cfg(); c3.deskHomeStop = { ids: ["Testi:100", "Testi:999"], name: "Asema" };
-  tarkista("ids-listan puuttuva tunnus = FAIL", has(evaluate("testi", c3, snap(), ctx()), "FAIL", /Testi:999/));
+  const c3 = cfg(); c3.deskHomeStop = { ids: ["Testi:100", "Testi:999"], name: "Asema", terminal: true };
+  tarkista("terminaalin ids-listan puuttuva tunnus = FAIL", has(evaluate("testi", c3, snap(), ctx()), "FAIL", /Testi:999/));
+  // Varapysäkkilista (ei terminal): FAIL vain, kun millään ei ole lähtöjä.
+  const alt = () => { const c = cfg(); c.deskHomeStop = { ids: ["Testi:100", "Testi:101"], name: "Tori" }; return c; };
+  const s4 = snap(); s4.stops["Testi:100"] = { found: true, name: "Tori A", deps: 0 }; s4.stops["Testi:101"] = { found: true, name: "Tori X", deps: 90 };
+  const r4 = evaluate("testi", alt(), s4, ctx());
+  tarkista("varapysäkki käytössä = WARN eikä FAIL", has(r4, "WARN", /tiski käyttää varapysäkkiä Testi:101/) && !fails(r4).length, r4.filter(x => x.level !== "PASS"));
+  const s5 = snap(); s5.stops["Testi:101"] = { found: false };
+  const r5 = evaluate("testi", alt(), s5, ctx());
+  tarkista("siirto ohi: varapysäkki poistunut = WARN eikä FAIL", has(r5, "WARN", /tiskin varapysäkki Testi:101.*poista/) && !fails(r5).length, r5.filter(x => x.level !== "PASS"));
+  const s6 = snap(); s6.stops["Testi:100"] = { found: true, name: "Tori A", deps: 0 }; s6.stops["Testi:101"] = { found: false };
+  tarkista("varapysäkkilistan kaikilla 0 lähtöä = FAIL", has(evaluate("testi", alt(), s6, ctx()), "FAIL", /millään varapysäkkilistan/));
 }
 // 6) Smoken pinnattu pysäkki
 {

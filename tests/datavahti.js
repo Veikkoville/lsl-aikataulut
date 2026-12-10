@@ -238,7 +238,19 @@ function evaluate(key, cfg, snap, ctx) {
 
   // 3) ja 7) pysäkit tunnuksella
   const home = cfg.deskHomeStop && typeof cfg.deskHomeStop === "object" ? cfg.deskHomeStop : null;
-  const idChecks = [...(home ? (home.ids || [home.id]).filter(Boolean).map(id => ({ id, src: "tiskin oletuspysäkki" })) : []),
+  // Ilman terminal-lippua usean id:n lista on varapysäkit (deskPickLive): FAIL vain, jos millään ei ole lähtöjä.
+  const alts = home && !home.terminal && (home.ids || []).filter(Boolean).length > 1 ? home.ids.filter(Boolean) : null;
+  if (alts) {
+    const live = alts.filter(id => snap.stops[id] && snap.stops[id].found && snap.stops[id].deps);
+    const desc = id => { const s = snap.stops[id]; return !s || !s.found ? "ei syötteessä" : `"${s.name}" ${s.deps} lähtöä`; };
+    if (!live.length) log("FAIL", `tiskin oletuspysäkki ${alts.join(", ")}`, `millään varapysäkkilistan pysäkillä ei ole lähtöjä 7 päivän aikana (${alts.map(desc).join("; ")})`);
+    else if (live[0] !== alts[0]) log("WARN", `tiskin oletuspysäkki ${alts[0]}`, `${desc(alts[0])}: tiski käyttää varapysäkkiä ${live[0]} (${desc(live[0])})`);
+    else log("PASS", `tiskin oletuspysäkki ${alts[0]}`, `${desc(alts[0])} 7 päivän aikana`);
+    for (const id of alts.slice(1).filter(id => !live.includes(id))) {
+      log("WARN", `tiskin varapysäkki ${id}`, `${desc(id)} 7 päivän aikana: poista listasta, kun siirto on ohi`);
+    }
+  }
+  const idChecks = [...(home && !alts ? (home.ids || [home.id]).filter(Boolean).map(id => ({ id, src: "tiskin oletuspysäkki" })) : []),
     ...((ctx.pins || {})[key] || []).map(p => ({ id: p.id, src: `prod-smoke ${p.field}` }))];
   for (const { id, src } of idChecks) {
     const s = snap.stops[id];
