@@ -1,0 +1,12 @@
+[
+  { "kentta": "Trip.serviceId", "syy": "Vanhentui 20.10.2026 (OTP #7991) ja palauttaa null. Sovellus erottaa koulu- ja lomavuorot ilman sitä (PR #132); jäljellä olevat viittaukset ovat varmistettu ennen kuin kenttä poistuu." },
+  { "kentta": "Trip.stoptimesForDate", "syy": "Korvaaja onServiceDate; tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Alert.effectiveStartDate", "syy": "Korvaaja activityPeriods; tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Alert.effectiveEndDate", "syy": "Korvaaja activityPeriods; tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Itinerary.startTime", "syy": "Korvaaja start; reittihaun tulos, tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Leg.startTime", "syy": "Korvaaja start.estimated.time; reittihaun tulos, tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Leg.intermediatePlaces", "syy": "Korvaaja leg.stopCalls; reittihaun tulos, tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Leg.intermediateStops", "syy": "Korvaaja leg.stopCalls; reittihaun tulos, tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Place.arrivalTime", "syy": "Korvaaja arrival; reittihaun tulos, tunnettu 26.10.2026, vastaa vielä." },
+  { "kentta": "Place.departureTime", "syy": "Korvaaja departure; reittihaun tulos, tunnettu 26.10.2026, vastaa vielä." }
+]

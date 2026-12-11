@@ -26,6 +26,8 @@
 //  7) Tuotanto-smoken pinnatut pysäkit (tests/prod-smoke.test.js: nightStopId, posterStopId): löytyvät ja
 //     niillä on lähtöjä 7 päivän aikana (FAIL).
 //  8) Linjatyylien avaimet (lineStyles, netLineStyles): puuttuvat = WARN (yksi rivi per kaupunki).
+//  9) Rajapinnan vanhentuvat kentät (introspektio, kerran per router): index.html:n kyselyissä sanana esiintyvä
+//     vanhentunut kenttä, jota ei ole tiedostossa tests/datavahti-vanhentuneet.json = WARN. Introspektion virhe = WARN.
 //
 // Rakenne: collect() hakee kaupungin datan tilannekuvaksi, evaluate() tekee päätökset ilman verkkoa.
 // Yksikkötesti (tests/datavahti.test.js) syöttää evaluatelle rikotun viittauksen ja vaatii FAILin.
@@ -111,14 +113,37 @@ async function gqlFetch(query, variables, router) {
   }
 }
 
+// Tarkistus 9: index.html:n GraphQL-kyselyjen sanat (kyselyn näköiset mallimerkkijonot, ei HTML-pohjia).
+function queryWords(html) {
+  const lits = [...html.matchAll(/`([^`\\]*(?:\\.[^`\\]*)*)`/g)].map(m => m[1]);
+  const qs = lits.filter(s => !s.includes("<") && /^\s*(query\b|mutation\b|\{)/.test(s) && /\{\s*[A-Za-z_]/.test(s));
+  return new Set(qs.join("\n").replace(/\$\{[^}]*\}/g, " ").match(/[A-Za-z_][A-Za-z0-9_]*/g) || []);
+}
+function loadKnownDeprecated() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, "datavahti-vanhentuneet.json"), "utf8")); } catch (e) { return []; }
+}
+const SCHEMA_QUERY = `{ __schema { types { name fields(includeDeprecated: true) { name isDeprecated deprecationReason } } } }`;
+
 // --- Tilannekuva verkosta ---
 async function collect(key, cfg, ctx) {
   const router = cfg.router || "waltti";
   const q = (query, variables) => ctx.gql(query, variables, router);
   if (!ctx.feeds[router]) ctx.feeds[router] = ((await q(`{ feeds { feedId } }`)).feeds || []).map(f => f.feedId);
   const feeds = ctx.feeds[router];
+  // Rajapinnan kuvaus kerran per router (ei per kaupunki). Virhe tallennetaan, ei kaada ajoa.
+  if (!ctx.schemas) ctx.schemas = {};
+  if (!(router in ctx.schemas)) {
+    try {
+      const types = ((await q(SCHEMA_QUERY)).__schema || {}).types || [];
+      const dep = [], live = new Set();
+      for (const t of types) for (const f of t.fields || []) {
+        if (f.isDeprecated) dep.push({ type: t.name, field: f.name, reason: f.deprecationReason || "" }); else live.add(f.name);
+      }
+      ctx.schemas[router] = types.length ? { deprecated: dep, live: [...live] } : { error: "tyhjä vastaus" };
+    } catch (e) { ctx.schemas[router] = { error: e.message }; }
+  }
   const snap = { router, feeds, feed: feeds.find(f => cfg.feedMatch.test(f)) || null, days: ctx.days,
-    routes: [], service: {}, stops: {}, names: {}, hubs: {} };
+    routes: [], service: {}, stops: {}, names: {}, hubs: {}, schema: ctx.schemas[router] };
   if (!snap.feed) return snap;
   const feed = snap.feed;
 
@@ -189,6 +214,24 @@ function hubTag(stop, hubName) {
 function evaluate(key, cfg, snap, ctx) {
   const out = [];
   const log = (level, check, msg) => out.push({ level, city: key, check, msg });
+  // 9) rajapinnan vanhentuvat kentät: kerran per router (ensimmäinen kaupunki raportoi). Aina WARN tai PASS, ei FAIL.
+  // Kenttä lasketaan käytetyksi, kun sen nimi on index.html:n kyselyissä sanana eikä nimi ole voimassa oleva kenttä
+  // millään toisella tyypillä (muuten esim. Cluster.name osuisi jokaiseen kyselyyn); epäselvät jäävät huomaamatta.
+  if (snap.schema && ctx && ctx.queryWords) {
+    ctx.schemaDone = ctx.schemaDone || new Set();
+    if (!ctx.schemaDone.has(snap.router)) {
+      ctx.schemaDone.add(snap.router);
+      const chk = `rajapinnan vanhentuvat kentät (${snap.router})`;
+      if (snap.schema.error) log("WARN", chk, `rajapinnan kuvausta ei saatu: ${snap.schema.error}`);
+      else {
+        const live = new Set(snap.schema.live), known = new Set((ctx.knownDeprecated || []).map(k => k.kentta));
+        const used = snap.schema.deprecated.filter(d => ctx.queryWords.has(d.field) && !live.has(d.field));
+        const fresh = used.filter(d => !known.has(d.type + "." + d.field));
+        if (!fresh.length) log("PASS", chk, `${snap.schema.deprecated.length} vanhentunutta kenttää, ${used.length} käytössä, kaikki tunnettuja`);
+        for (const d of fresh) log("WARN", chk, `${d.type}.${d.field} on vanhentunut ja esiintyy index.html:n kyselyissä: ${d.reason.slice(0, 120)}`);
+      }
+    }
+  }
   if (!snap.feed) {
     log("FAIL", "feed", `feedMatch ${cfg.feedMatch} ei osu yhteenkään feediin (router ${snap.router}, ${snap.feeds.length} feediä)`);
     return out;
@@ -306,7 +349,8 @@ if (require.main === module) (async () => {
   const unknown = filter.filter(k => !configs[k]);
   if (unknown.length) { console.error("tuntematon kaupunki: " + unknown.join(", ")); process.exit(2); }
   const cities = Object.keys(configs).filter(k => !filter.length || filter.includes(k));
-  const ctx = { gql: gqlFetch, feeds: {}, days: dayList(HORIZON_DAYS), pins: smokePins(), gap: +(process.env.QUERY_GAP_MS || 600), stations: null };
+  const ctx = { gql: gqlFetch, feeds: {}, days: dayList(HORIZON_DAYS), pins: smokePins(), queryWords: queryWords(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8")),
+    knownDeprecated: loadKnownDeprecated(), gap: +(process.env.QUERY_GAP_MS || 600), stations: null };
   try { ctx.stations = await loadStations(); } catch (e) { console.log("WARN rata.digitrafficin asemalista: " + e.message); }
   console.log(`datavahti: ${cities.length} kaupunkia, jakso ${ctx.days[0]}-${ctx.days[ctx.days.length - 1]}, proxy ${PROXY}`);
   const results = [];
@@ -325,4 +369,4 @@ if (require.main === module) (async () => {
   process.exit(n("FAIL") ? 1 : 0);
 })().catch(e => { console.error("datavahti kaatui: " + e.message); process.exit(2); });
 
-module.exports = { evaluate, lineRefs, hubTag, smokePins, dayList, norm, knownBreak, HORIZON_DAYS };
+module.exports = { queryWords, evaluate, lineRefs, hubTag, smokePins, dayList, norm, knownBreak, HORIZON_DAYS };

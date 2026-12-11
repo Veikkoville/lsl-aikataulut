@@ -130,6 +130,27 @@ const has = (res, level, re) => res.some(r => r.level === level && re.test(r.che
   tarkista("smokePins lukee prod-smoken pinnat", (pins.lahti || []).some(p => p.id === "Lahti:85811")
     && (pins.kouvola || []).some(p => p.field === "posterStopId"), pins);
 }
+// 12) Rajapinnan vanhentuvat kentät (tarkistus 9)
+{
+  const { queryWords } = require("./datavahti.js");
+  const words = queryWords("const q = `query ($ids: [String]) { trips { gtfsId serviceId name } }`; const h = `<b>${x} { serviceId }</b>`;");
+  tarkista("queryWords poimii kyselyn sanat ja ohittaa HTML-pohjan", words.has("serviceId") && words.has("trips") && !words.has("b"), [...words]);
+  const sk = () => ({ deprecated: [{ type: "Trip", field: "serviceId", reason: "Use x" }, { type: "Cluster", field: "name", reason: "Not implemented" }],
+    live: ["name", "gtfsId"] });
+  const c9 = (schema, known) => ({ ...ctx(), queryWords: words, knownDeprecated: known || [] });
+  const sn = schema => ({ ...snap(), schema });
+  const r1 = evaluate("testi", cfg(), sn(sk()), c9());
+  tarkista("käytössä oleva vanhentunut kenttä ilman listamerkintää = WARN, ei FAIL", has(r1, "WARN", /Trip\.serviceId.*vanhentunut/) && !fails(r1).length, r1.filter(x => x.level !== "PASS"));
+  tarkista("kenttä, jonka nimi on voimassa toisella tyypillä (Cluster.name), ei laukaise", !has(r1, "WARN", /Cluster\.name/), r1);
+  const r2 = evaluate("testi", cfg(), sn(sk()), c9(null, [{ kentta: "Trip.serviceId", syy: "tunnettu" }]));
+  tarkista("tunnettu vanhentunut kenttä listalla = ei WARNia", !r2.some(x => x.level === "WARN"), r2.filter(x => x.level !== "PASS"));
+  const r3 = evaluate("testi", cfg(), sn({ error: "HTTP 500" }), c9());
+  tarkista("introspektion virhe = WARN, ei hiljainen OK", has(r3, "WARN", /kuvausta ei saatu: HTTP 500/), r3);
+  const c = c9(); evaluate("testi", cfg(), sn(sk()), c);
+  tarkista("sama router raportoidaan vain kerran", !evaluate("toinen", cfg(), sn(sk()), c).some(x => /vanhentuvat/.test(x.check)));
+  const kaikki = JSON.parse(require("fs").readFileSync(__dirname + "/datavahti-vanhentuneet.json", "utf8"));
+  tarkista("vanhentuneet.json: jokaisella tyyppi.kenttä ja syy", kaikki.length > 0 && kaikki.every(k => /^\w+\.\w+$/.test(k.kentta) && k.syy), kaikki);
+}
 
 console.log(`\n${ok} OK / ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
