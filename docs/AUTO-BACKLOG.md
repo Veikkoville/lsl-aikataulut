@@ -545,7 +545,7 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       Mittari: luokittelutesti vihreä CI:ssä; käsin: seuraavassa viikkoajossa, jonka nykytilan viikolla on korvattu pyhä
       (su 6.12. ajossa 22.11.), poikkeusviikkoluku ei sisällä pysyvän muutoksen pysäkkejä (docs/muutosvahti/index.json) ·
       tarkistus 2026-12-14 (pisteet ja mittari: CoS 26.10.) (PR, 2026-10-29)
-- [ ] tests/datavahti.js: uusi tarkistus 9, rajapinnan vanhentuvat kentät. Digitransitin OpenTripPlanner-julkaisu
+- [x] (PR, 2026-12-11) tests/datavahti.js: uusi tarkistus 9, rajapinnan vanhentuvat kentät. Digitransitin OpenTripPlanner-julkaisu
       2026-10-20 ("Deprecate serviceId in GTFS API and stop populating it", HSLdevcom/OpenTripPlanner #7991) tyhjensi
       kentän, jolla sovellus erotteli koulu- ja lomavuorot. Digitransitin kehittäjien muutoslistalla ei ollut tiedotetta,
       ja katko löytyi vasta kolmen päivän päästä (PR #132). Lisää collect()-vaiheeseen yksi introspektiokysely proxyn läpi
