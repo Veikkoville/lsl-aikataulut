@@ -325,6 +325,19 @@ async function a11yPerus(page) {
   (sig.join("|") === "[numero]|kauppatori|22k|[sposti]|[pitka]")
     ? ok("analytiikka: searchSignal korvaa henkilön tunnistavat hakutekstit luokalla")
     : fail("analytiikka: searchSignal palautti " + JSON.stringify(sig));
+  // Tiskin suora yhteys: vuoro kelpaa vain, kun määräpysäkki on pysäkkijonossa lähtöpysäkin JÄLKEEN; perutut pois (kiinteä aineisto)
+  const suora = await page.evaluate(() => {
+    // Pysäkkijono ids, jonka toinen pysäkki lähtee ajalla dep; jokainen väli 120 s.
+    const d = (ids, dep, extra) => ({ scheduledDeparture: dep, realtimeDeparture: dep, realtime: false, serviceDay: 0, ...extra,
+      trip: { route: { shortName: "7" }, stoptimes: ids.map((id, k) => ({ stop: { gtfsId: id }, scheduledArrival: dep + (k - 1) * 120, scheduledDeparture: dep + (k - 1) * 120 })) } });
+    const deps = [d(["X:0", "X:1", "X:2"], 1120), d(["X:2", "X:1", "X:0"], 1500), d(["X:0", "X:1", "X:2"], 1800, { realtimeState: "CANCELED" }),
+      d(["X:9", "X:1", "X:3", "X:2"], 2000)];
+    const a = directConnections(deps, "X:1", ["X:2"], 5), b = directConnections(deps, "X:1", ["X:0"], 5);
+    return { a: a.map(r => r.dep / 1000 + ">" + r.arr / 1000), b: b.map(r => r.dep / 1000 + ">" + r.arr / 1000), html: directRowsHtml(a).includes("desk-direct-row") };
+  });
+  (suora.a.join("|") === "1120>1240|2000>2240" && suora.b.join("|") === "1500>1620" && suora.html)
+    ? ok("tiski: directConnections hyväksyy vain lähtöpysäkin jälkeisen määräpysäkin, ei perutuja eikä väärää järjestystä")
+    : fail("tiski: directConnections palautti " + JSON.stringify(suora));
   // Tiskin pysäkkihaku: lähtöpysäkit ensin, saapuvien pysäkki viimeiseksi ja viittaa vain pysäkkeihin, joilta sen
   // linjat lähtevät (ahne kattavuus, tasapelissä sama nimi ensin); ei yhteistä linjaa -> ei viittausta (kiinteä aineisto)
   const jarj = await page.evaluate(() => {

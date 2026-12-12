@@ -298,7 +298,8 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       · tarkistus 2026-12-10 (pisteet ja mittari: CoS 10.10., tarkennettu 26.11.)
       Oikea data: Chromessa, jossa Translator-rajapinta on, kaksi oikeaa aiempaa häiriötiedotetta (lyhyt ja pitkä) täyttävät
       sv- ja en-kentät eivätkä tallennu ilman ihmisen hyväksyntää; Chromessa ilman rajapintaa nappia ei näy.
-- [ ] index.html: tiski vastaa suoraan yhteyteen. Asiakaspalvelija valitsee kaksi pysäkkiä (mistä, mihin) ja näkee
+- [x] (vaihe 1 tehty: pysäkkikortin "Suora yhteys" -osio, `directConnections`, 5 seuraavaa lähtöä ja saapumisaika; loput alla)
+      (PR, 2026-12-12; kärkivuoro) index.html: tiski vastaa suoraan yhteyteen. Asiakaspalvelija valitsee kaksi pysäkkiä (mistä, mihin) ja näkee
       seuraavat enintään 5 lähtöä linjoilla, joiden reitti kulkee molempien kautta oikeassa järjestyksessä, saapumisaikoineen
       ja tulostettavana. Vain suorat yhteydet samalla linjalla (TUOTEPERIAATTEET: ei reittiopasta, ei vaihtoja). Data vain
       feedistä, lähde näkyy. Todennus: smoke tiskillä kahdella saman Lahden linjan pysäkillä: vähintään yksi tulosrivi
@@ -309,6 +310,15 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
       reittioppaaseen) vihreä viikkoajossa · tarkistus 2026-12-10 (pisteet ja mittari: CoS 10.10., tarkennettu 26.11.)
       Oikea data: kolmella pysäkkiparilla (tavallinen, yksisuuntainen linja, väärä järjestys B ennen A) lähtö- ja
       saapumisajat täsmäävät feedin vastaukseen samalle vuorolle, ja väärä järjestys ei anna tulosriviä.
+- [ ] index.html: tiski vastaa suoraan yhteyteen, vaihe 2: tulostus ja ehdotuslista. Suoran yhteyden tulos (pysäkkikortin
+      "Suora yhteys") tulostuu paperille (print-tyyli: otsikko, lähdöt, saapumisajat, lähde ja hakuhetki) ja määräpysäkin
+      kenttä käyttää samaa ARIA-comboboxia kuin muut hakukentät (`bindPlaceInput`-apufunktio) nykyisen "ensimmäinen osuma" -haun
+      sijaan, jolloin asiakaspalvelija näkee ehdotukset ja valitsee oikean pysäkin. Todennus: smoke: ehdotuslistassa
+      `role="listbox"` ja valinta päivittää tuloksen; print-mediassa tulosrivit ja lähderivi näkyvät, lomake piilossa.
+      (kärkivuoro 2026-12-12, vaihe 1:n jatko, lähde: teema 8)
+      Pisteet: arvo 2/3 · kiire 1/3 · työ M · myynti 1/3 · uutuus 1/2 = 5
+      Mittari: prod-smoke tiskillä (saman linjan pysäkit -> tulosrivi) vihreä viikkoajossa · tarkistus 2027-01-11
+      Oikea data: Lahden kahdella pysäkkiparilla tulosteen rivit täsmäävät feedin vuoron pysäkkijonoon.
 - [ ] index.html: monitori valmiiksi infonäytölle. (1) Rivimäärä ruudun korkeudesta, ettei 12. rivi ja alatunniste
       leikkaudu 1920x1080:ssa, ja LÄHTEE-otsikko samaan sarakkeeseen (auditointi L1); (2) kaksikielisessä kaupungissa
       otsikot vuorottelevat fi/sv 10 s välein; (3) voimassa oleva häiriötiedote bannerina; (4) `?eink=1` harmaasävy ilman
