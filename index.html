@@ -5906,6 +5906,10 @@ const STRINGS = {
     deskUpdated: "Päivitetty klo {time}",
     deskRefreshFail: "Päivitys epäonnistui klo {time}.",
     deskDepsErr: "Lähtöjä ei saatu haettua.",
+    deskDirectTitle: "Suora yhteys toiselle pysäkille", deskDirectLabel: "Mihin pysäkille?", deskDirectBtn: "Hae suora yhteys",
+    deskDirectArr: "Saapuu", deskDirectMin: "Matka", deskDirectSrc: "Lähde: kaupungin GTFS-syöte. Vain suorat yhteydet ilman vaihtoa, seuraavat {h} tuntia.",
+    deskDirectNoStop: "Pysäkkiä ei löytynyt.", deskDirectNone: "Pysäkkien {a} ja {b} välillä ei ole suoraa yhteyttä seuraavien {h} tunnin aikana. Vaihdolliset yhteydet löytyvät reittihausta.",
+    deskDirectToRoute: "Avaa reittihaku", deskDirectHead: "{a} → {b}: seuraavat suorat lähdöt",
     deskRetry: "Yritä uudelleen",
     deskLastBusBtn: "Viimeinen bussi tänään",
     deskLastBusTitle: "Viimeinen bussi tänään",
@@ -6880,6 +6884,10 @@ const STRINGS = {
     deskUpdated: "Updated {time}",
     deskRefreshFail: "Update failed at {time}.",
     deskDepsErr: "Could not load departures.",
+    deskDirectTitle: "Direct connection to another stop", deskDirectLabel: "To which stop?", deskDirectBtn: "Find direct connection",
+    deskDirectArr: "Arrives", deskDirectMin: "Trip", deskDirectSrc: "Source: the city's GTFS feed. Direct connections only, no transfers, next {h} hours.",
+    deskDirectNoStop: "No stop found.", deskDirectNone: "No direct connection between {a} and {b} in the next {h} hours. Connections with transfers are in the journey search.",
+    deskDirectToRoute: "Open journey search", deskDirectHead: "{a} → {b}: next direct departures",
     deskRetry: "Try again",
     deskLastBusBtn: "Last bus today",
     deskLastBusTitle: "Last bus today",
@@ -7839,6 +7847,10 @@ const STRINGS = {
     deskUpdated: "Uppdaterad {time}",
     deskRefreshFail: "Uppdateringen misslyckades kl. {time}.",
     deskDepsErr: "Det gick inte att hämta avgångarna.",
+    deskDirectTitle: "Direkt förbindelse till en annan hållplats", deskDirectLabel: "Till vilken hållplats?", deskDirectBtn: "Sök direkt förbindelse",
+    deskDirectArr: "Ankomst", deskDirectMin: "Restid", deskDirectSrc: "Källa: stadens GTFS-flöde. Endast direkta förbindelser utan byte, de närmaste {h} timmarna.",
+    deskDirectNoStop: "Hållplatsen hittades inte.", deskDirectNone: "Ingen direkt förbindelse mellan {a} och {b} under de närmaste {h} timmarna. Förbindelser med byte finns i resesökningen.",
+    deskDirectToRoute: "Öppna resesökningen", deskDirectHead: "{a} → {b}: nästa direkta avgångar",
     deskRetry: "Försök igen",
     deskLastBusBtn: "Sista bussen idag",
     deskLastBusTitle: "Sista bussen idag",
@@ -18964,6 +18976,47 @@ const DESK_DEPS_QUERY = `query ($id: String!) {
   }
 }`;
 
+// Suora yhteys (tiski, vaihe 1): pysäkin seuraavat lähdöt vuoroineen ja vuoron pysäkkijono. Ei vaihtoja, ei reittihakua:
+// vuoro kelpaa vain, jos sen oma pysäkkijono kulkee määräpysäkin kautta lähtöpysäkin JÄLKEEN (data vain feedistä).
+const DESK_DIRECT_QUERY = `query ($id: String!, $n: Int!, $range: Int!) {
+  stop(id: $id) {
+    gtfsId name@L
+    stoptimesWithoutPatterns(numberOfDepartures: $n, timeRange: $range, omitNonPickups: true) {
+      scheduledDeparture realtimeDeparture realtime realtimeState serviceDay
+      trip { route { gtfsId shortName color textColor } stoptimes { scheduledArrival scheduledDeparture stop { gtfsId } } }
+    }
+  }
+}`;
+// deps: DESK_DIRECT_QUERY:n stoptimesWithoutPatterns; toIds: määräpysäkin gtfsId:t (saman nimiset laiturit).
+// Palauttaa enintään max riviä lähtöjärjestyksessä. Jos lähtöpysäkki on vuoron pysäkkijonossa useasti (kehälinja),
+// käytetään sitä esiintymää, jonka aikataulun mukainen lähtöaika täsmää; määräpysäkki haetaan vasta sen jälkeen.
+function directConnections(deps, fromId, toIds, max) {
+  const to = toIds instanceof Set ? toIds : new Set(toIds);
+  const rows = [];
+  for (const d of deps || []) {
+    if (d.realtimeState === "CANCELED") continue;
+    const sts = (d.trip && d.trip.stoptimes) || [];
+    let i = -1;
+    for (let k = 0; k < sts.length; k++) {
+      if (sts[k].stop && sts[k].stop.gtfsId === fromId) { i = k; if (sts[k].scheduledDeparture == null || sts[k].scheduledDeparture === d.scheduledDeparture) break; }
+    }
+    if (i < 0) continue;
+    const j = sts.findIndex((x, k) => k > i && x.stop && to.has(x.stop.gtfsId));
+    if (j < 0) continue;
+    const delay = d.realtime ? d.realtimeDeparture - d.scheduledDeparture : 0;
+    rows.push({ route: d.trip.route, dep: (d.serviceDay + (d.realtime ? d.realtimeDeparture : d.scheduledDeparture)) * 1000,
+      arr: (d.serviceDay + sts[j].scheduledArrival + delay) * 1000, realtime: !!d.realtime });
+  }
+  return rows.sort((a, b) => a.dep - b.dep).slice(0, max || 5);
+}
+function directRowsHtml(rows) {
+  const clock = ms => fmtClock(new Date(ms).toISOString());
+  return `<table class="deps desk-direct-tbl"><thead><tr><th scope="col">${t("thLine")}</th><th scope="col">${t("thDeparts")}</th>` +
+    `<th scope="col">${t("deskDirectArr")}</th><th scope="col">${t("deskDirectMin")}</th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="desk-direct-row"><td class="line">${badgeHtml(r.route)}</td><td>${clock(r.dep)}</td><td>${clock(r.arr)}</td>` +
+      `<td>${Math.max(1, Math.round((r.arr - r.dep) / 60000))} min</td></tr>`).join("") + `</tbody></table>`;
+}
+
 // Terminaalinäkymä (CONFIG.deskHomeStop.terminal): emoaseman kaikkien laitureiden lähdöt yhdellä kyselyllä.
 const DESK_STATION_DEPS_QUERY = `query ($id: String!) {
   station(id: $id) {
@@ -21442,7 +21495,36 @@ async function viewServiceDesk() {
         <input type="search" id="deskTermQ" autocomplete="off" spellcheck="false" placeholder="${esc(t("deskTermQPh"))}" aria-describedby="deskTermInfo">
         <p class="muted desk-term-info" id="deskTermInfo" role="status" aria-live="polite"></p></div>` : "") +
       `<div id="deskLines">${Array.isArray(s.routes) && s.routes.length ? stopLinesHtml(s.routes) : ""}</div>` +
-      `<div id="deskDeps"><p class="muted">${t("loadingStopDeps")}</p></div>`;
+      `<div id="deskDeps"><p class="muted">${t("loadingStopDeps")}</p></div>` +
+      (s.terminal ? "" : `<section class="desk-direct" aria-labelledby="deskDirectH"><h3 id="deskDirectH">${t("deskDirectTitle")}</h3>
+        <div class="desk-field"><label for="deskDirectTo">${t("deskDirectLabel")}</label>
+          <input id="deskDirectTo" type="text" autocomplete="off" spellcheck="false"></div>
+        <p><button type="button" id="deskDirectBtn" class="secondary">${t("deskDirectBtn")}</button></p>
+        <div id="deskDirectOut" role="status"></div></section>`);
+    const runDirect = async () => {
+      const out = document.getElementById("deskDirectOut"), q = (document.getElementById("deskDirectTo")?.value || "").trim();
+      if (!out || q.length < 2) return;
+      const from = s.gtfsId, H = 12;
+      out.innerHTML = `<p class="muted">${t("deskSearching")}</p>`;
+      try {
+        const found = (await searchStopsByName(q, 10)).filter(x => x.gtfsId !== from);
+        if (curStop !== from || !live()) return;
+        if (!found.length) { out.innerHTML = `<p class="muted">${esc(t("deskDirectNoStop"))}</p>`; return; }
+        const dest = found[0], toIds = new Set(found.filter(x => x.name === dest.name).map(x => x.gtfsId));
+        const d = await gql(DESK_DIRECT_QUERY, { id: from, n: 60, range: H * 3600 });
+        if (curStop !== from || !live() || !document.getElementById("deskDirectOut")) return;
+        const rows = directConnections(d.stop && d.stop.stoptimesWithoutPatterns, from, toIds, 5);
+        const a = (d.stop && d.stop.name) || s.name || "", b = dest.name;
+        out.innerHTML = rows.length
+          ? `<h4>${esc(t("deskDirectHead", { a, b }))}</h4>${directRowsHtml(rows)}<p class="muted">${esc(t("deskDirectSrc", { h: H }))}</p>`
+          : `<p class="desk-direct-none">${esc(t("deskDirectNone", { a, b, h: H }))} <button type="button" class="linkish" id="deskDirectToRoute">${esc(t("deskDirectToRoute"))}</button></p>`;
+        document.getElementById("deskDirectToRoute")?.addEventListener("click", () => setCard("route"));
+      } catch (e) {
+        out.innerHTML = `<div class="error">${esc(t("deskDepsErr"))}</div>`;
+      }
+    };
+    document.getElementById("deskDirectBtn")?.addEventListener("click", runDirect);
+    document.getElementById("deskDirectTo")?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runDirect(); } });
     // Terminaalista avatun pysäkin kortista yhdellä napilla takaisin koko terminaaliin (B9).
     document.getElementById("deskBackTerm")?.addEventListener("click", () => openStop(s.parentTerm));
     // Sama pysäkkijuliste kuin Tulosteet-välilehdellä (deskPrintStopPoster): pysäkin
