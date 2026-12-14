@@ -3783,19 +3783,21 @@ async function a11yPerus(page) {
     await expect("#mRows tr", "monitori: lähtötaulu latautuu viewportin palautuksen jälkeen");
     // Kaksikielisen kaupungin sarakeotsikot vuorottelevat fi/sv 10 s välein. Lahti on yksikielinen, joten
     // kaksikielisyys pakotetaan testikoukulla; kello siirretään kahteen eri 10 s jaksoon. Rakenne, ei teksti.
+    // 14.12.2026 (issue #213): kiinteä 1300 ms odotus kaatui tuotantoajossa, kun kellon sekuntiajastin ei ehtinyt
+    // vaihtaa otsikkoa. Nyt odotetaan ehtoa enintään 5 s, ensin sv ja sitten fi, jolloin molemmat todistavat vaihdon.
+    await page.bringToFront();
     const monKieli = await page.evaluate(async () => {
       const lue = () => document.querySelector("#mHead tr")?.dataset.lang;
       const odota = ms => new Promise(r => setTimeout(r, ms));
+      const odotaKieli = async kieli => { for (let t = 0; t < 5000 && lue() !== kieli; t += 100) await odota(100); return lue(); };
       const res = { ennen: lue(), puhdas: [monitorHeadLang(0, false), monitorHeadLang(10000, false), monitorHeadLang(20000, false), monitorHeadLang(59999, true), monitorHeadLang(60000, true)] };
       const realNow = Date.now;
       try {
         window.__kaksikielinenTesti = true;
-        Date.now = () => 40000;   // parillinen jakso -> fi
-        await odota(1300);
-        res.fi = lue();
         Date.now = () => 50000;   // pariton jakso -> sv
-        await odota(1300);
-        res.sv = lue();
+        res.sv = await odotaKieli("sv");
+        Date.now = () => 40000;   // parillinen jakso -> fi
+        res.fi = await odotaKieli("fi");
         res.th = document.querySelectorAll("#mHead th").length;
       } finally { Date.now = realNow; delete window.__kaksikielinenTesti; document.getElementById("mHead").innerHTML = monitorHeadHtml(lang); }
       return res;
