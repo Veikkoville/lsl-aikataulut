@@ -48,6 +48,12 @@ markkinavuoropuhelut). Agentti käsittelee ne samoin kuin tapaamisista kirjatut 
 - 2026-09, kilpailusignaali (HILMAn ratkaisuilmoitus): julkisomisteinen yhtiö osti erillisenä kauppana aiheen: aikataulu- ja pysäkkitiedon jakaminen pysäkkinäytöille. Osuu tuotteeseen: Reittari.
 - 2025-09, kilpailusignaali (HILMAn ratkaisuilmoitus): hyvinvointialue osti erillisenä kauppana aiheen: ulko- ja sisätiloihin sijoitettavat infonäytöt ja niiden sisältö. Osuu tuotteeseen: Reittari, monitorinäkymä.
 
+Säädösvahdin rivit ovat kysymyksiä ihmiselle seurattujen säädösten ja ohjeiden muutoksista
+(hilma-monitori lisää ne viikoittain PR:nä). Ne eivät ole kehitystehtäviä: lakiin nojaavaa sääntöä ei
+muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys vaatii juristin.
+
+- 2026-12, säädösvahti: onko tekoälyasetus (EU) 2024/1689 muuttumassa (komission muutosehdotus 52026PC1184); koskeeko se tuotteen Reittari sääntöä konekäännöksen merkintä käyttäjälle, käännös laitteen omalla rajapinnalla (index.html mtTranslate)? kysymys ihmiselle, ei kehitystehtävä: sääntöä ei muuteta ennen kuin ihminen on vahvistanut muutoksen.
+
 ## Avoimet
 
 - [x] index.html: rivien noin 12957 ja 12985 merkkijonoissa on oikea NUL-tavu lainausmerkkien välissä
