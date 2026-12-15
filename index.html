@@ -5909,6 +5909,7 @@ const STRINGS = {
     deskDirectTitle: "Suora yhteys toiselle pysäkille", deskDirectLabel: "Mihin pysäkille?", deskDirectBtn: "Hae suora yhteys",
     deskDirectArr: "Saapuu", deskDirectMin: "Matka", deskDirectSrc: "Lähde: kaupungin GTFS-syöte. Vain suorat yhteydet ilman vaihtoa, seuraavat {h} tuntia.",
     deskDirectNoStop: "Pysäkkiä ei löytynyt.", deskDirectNone: "Pysäkkien {a} ja {b} välillä ei ole suoraa yhteyttä seuraavien {h} tunnin aikana. Vaihdolliset yhteydet löytyvät reittihausta.",
+    deskDirectPrintBtn: "Tulosta suorat lähdöt", deskDirectPrintFoot: "Haettu {date} klo {time}. Tarkista ajantasaiset lähdöt pysäkiltä tai reittioppaasta.",
     deskDirectToRoute: "Avaa reittihaku", deskDirectHead: "{a} → {b}: seuraavat suorat lähdöt",
     deskRetry: "Yritä uudelleen",
     deskLastBusBtn: "Viimeinen bussi tänään",
@@ -6887,6 +6888,7 @@ const STRINGS = {
     deskDirectTitle: "Direct connection to another stop", deskDirectLabel: "To which stop?", deskDirectBtn: "Find direct connection",
     deskDirectArr: "Arrives", deskDirectMin: "Trip", deskDirectSrc: "Source: the city's GTFS feed. Direct connections only, no transfers, next {h} hours.",
     deskDirectNoStop: "No stop found.", deskDirectNone: "No direct connection between {a} and {b} in the next {h} hours. Connections with transfers are in the journey search.",
+    deskDirectPrintBtn: "Print direct departures", deskDirectPrintFoot: "Fetched {date} at {time}. Check current departures at the stop or in the journey planner.",
     deskDirectToRoute: "Open journey search", deskDirectHead: "{a} → {b}: next direct departures",
     deskRetry: "Try again",
     deskLastBusBtn: "Last bus today",
@@ -7850,6 +7852,7 @@ const STRINGS = {
     deskDirectTitle: "Direkt förbindelse till en annan hållplats", deskDirectLabel: "Till vilken hållplats?", deskDirectBtn: "Sök direkt förbindelse",
     deskDirectArr: "Ankomst", deskDirectMin: "Restid", deskDirectSrc: "Källa: stadens GTFS-flöde. Endast direkta förbindelser utan byte, de närmaste {h} timmarna.",
     deskDirectNoStop: "Hållplatsen hittades inte.", deskDirectNone: "Ingen direkt förbindelse mellan {a} och {b} under de närmaste {h} timmarna. Förbindelser med byte finns i resesökningen.",
+    deskDirectPrintBtn: "Skriv ut direkta avgångar", deskDirectPrintFoot: "Hämtad {date} kl. {time}. Kontrollera aktuella avgångar vid hållplatsen eller i reseplaneraren.",
     deskDirectToRoute: "Öppna resesökningen", deskDirectHead: "{a} → {b}: nästa direkta avgångar",
     deskRetry: "Försök igen",
     deskLastBusBtn: "Sista bussen idag",
@@ -19016,6 +19019,14 @@ function directRowsHtml(rows) {
     rows.map(r => `<tr class="desk-direct-row"><td class="line">${badgeHtml(r.route)}</td><td>${clock(r.dep)}</td><td>${clock(r.arr)}</td>` +
       `<td>${Math.max(1, Math.round((r.arr - r.dep) / 60000))} min</td></tr>`).join("") + `</tbody></table>`;
 }
+// Suoran yhteyden tuloste (tiski, vaihe 2): otsikko, lähdöt saapumisaikoineen, lähde ja hakuhetki. Puhdas funktio.
+// r = { a, b, rows, at: Date, h }. Tiskinäkymä on no-print, joten tuloste kootaan #deskPrintOut-säiliöön.
+function directPrintHtml(r) {
+  return `<div class="print-only itin-print desk-direct-print"><h2>${esc(t("deskDirectHead", { a: r.a, b: r.b }))}</h2>` +
+    directRowsHtml(r.rows) +
+    `<p class="ip-later desk-direct-print-src">${esc(t("deskDirectSrc", { h: r.h }))}</p>` +
+    `<p class="ip-foot desk-direct-print-time">${esc(t("deskDirectPrintFoot", { date: r.at.toLocaleDateString(lang === "sv" ? "sv-FI" : lang === "en" ? "en-GB" : "fi-FI"), time: fmtClock(r.at.toISOString()) }))}</p></div>`;
+}
 
 // Terminaalinäkymä (CONFIG.deskHomeStop.terminal): emoaseman kaikkien laitureiden lähdöt yhdellä kyselyllä.
 const DESK_STATION_DEPS_QUERY = `query ($id: String!) {
@@ -21498,19 +21509,56 @@ async function viewServiceDesk() {
       `<div id="deskDeps"><p class="muted">${t("loadingStopDeps")}</p></div>` +
       (s.terminal ? "" : `<section class="desk-direct" aria-labelledby="deskDirectH"><h3 id="deskDirectH">${t("deskDirectTitle")}</h3>
         <div class="desk-field"><label for="deskDirectTo">${t("deskDirectLabel")}</label>
-          <input id="deskDirectTo" type="text" autocomplete="off" spellcheck="false"></div>
+          <div class="suggest"><input id="deskDirectTo" type="text" autocomplete="off" spellcheck="false">
+            <ul class="plain suggest-list" id="deskDirectList" aria-label="${esc(t("deskSearchResults"))}" hidden></ul></div></div>
         <p><button type="button" id="deskDirectBtn" class="secondary">${t("deskDirectBtn")}</button></p>
-        <div id="deskDirectOut" role="status"></div></section>`);
+        <div id="deskDirectOut" role="status"></div>
+        <p id="deskDirectPrintRow" hidden><button type="button" id="deskDirectPrintBtn" class="secondary">${icon("print")} ${esc(t("deskDirectPrintBtn"))}</button></p></section>`);
+    // Määräpysäkin ehdotukset (sama ARIA-combobox kuin muissa hakukentissä): valinta ajaa haun heti valitulle
+    // pysäkille, ja saman nimen laiturit kuuluvat samaan määränpäähän.
+    let picked = null, sugSeq = 0, sugTimer = null, lastDirect = null;
+    const toInput = document.getElementById("deskDirectTo"), toList = document.getElementById("deskDirectList");
+    const closeSug = () => { if (toList) { toList.innerHTML = ""; toList.hidden = true; } };
+    const suggestDirect = async q => {
+      const my = ++sugSeq;
+      try {
+        const found = (await searchStopsByName(q, 10)).filter(x => x.gtfsId !== s.gtfsId);
+        if (my !== sugSeq || curStop !== s.gtfsId || !live() || !toList) return;
+        const names = [...new Map(found.map(x => [x.name, x])).values()];
+        toList.innerHTML = names.map((x, i) => `<li><button type="button" class="item" data-i="${i}"><span>${esc(x.name)}${x.code ? ` <span class="muted">${esc(x.code)}</span>` : ""}</span></button></li>`).join("");
+        toList.hidden = !names.length;
+        toList.querySelectorAll("button[data-i]").forEach(btn => btn.addEventListener("click", () => {
+          const x = names[Number(btn.dataset.i)];
+          picked = { name: x.name, ids: new Set(found.filter(y => y.name === x.name).map(y => y.gtfsId)) };
+          toInput.value = x.name; closeSug(); runDirect();
+        }));
+      } catch (e) { if (my === sugSeq) closeSug(); }
+    };
+    toInput?.addEventListener("input", () => {
+      picked = null; clearTimeout(sugTimer); sugSeq++;
+      const q = toInput.value.trim();
+      if (q.length < 2) { closeSug(); return; }
+      sugTimer = setTimeout(() => suggestDirect(q), 250);
+    });
+    toInput?.addEventListener("keydown", e => { if (e.key === "Escape") closeSug(); });
+    toInput?.closest(".suggest")?.addEventListener("focusout", e => { if (!e.currentTarget.contains(e.relatedTarget)) setTimeout(closeSug, 150); });
+    ariaCombobox(toInput, toList);
     const runDirect = async () => {
       const out = document.getElementById("deskDirectOut"), q = (document.getElementById("deskDirectTo")?.value || "").trim();
       if (!out || q.length < 2) return;
       const from = s.gtfsId, H = 12;
+      clearTimeout(sugTimer); sugSeq++; closeSug(); lastDirect = null;
+      document.getElementById("deskDirectPrintRow")?.setAttribute("hidden", "");
       out.innerHTML = `<p class="muted">${t("deskSearching")}</p>`;
       try {
-        const found = (await searchStopsByName(q, 10)).filter(x => x.gtfsId !== from);
-        if (curStop !== from || !live()) return;
-        if (!found.length) { out.innerHTML = `<p class="muted">${esc(t("deskDirectNoStop"))}</p>`; return; }
-        const dest = found[0], toIds = new Set(found.filter(x => x.name === dest.name).map(x => x.gtfsId));
+        let dest, toIds;
+        if (picked && picked.name === q) { dest = { name: picked.name }; toIds = picked.ids; }
+        else {
+          const found = (await searchStopsByName(q, 10)).filter(x => x.gtfsId !== from);
+          if (curStop !== from || !live()) return;
+          if (!found.length) { out.innerHTML = `<p class="muted">${esc(t("deskDirectNoStop"))}</p>`; return; }
+          dest = found[0]; toIds = new Set(found.filter(x => x.name === dest.name).map(x => x.gtfsId));
+        }
         const d = await gql(DESK_DIRECT_QUERY, { id: from, n: 60, range: H * 3600 });
         if (curStop !== from || !live() || !document.getElementById("deskDirectOut")) return;
         const rows = directConnections(d.stop && d.stop.stoptimesWithoutPatterns, from, toIds, 5);
@@ -21519,10 +21567,22 @@ async function viewServiceDesk() {
           ? `<h4>${esc(t("deskDirectHead", { a, b }))}</h4>${directRowsHtml(rows)}<p class="muted">${esc(t("deskDirectSrc", { h: H }))}</p>`
           : `<p class="desk-direct-none">${esc(t("deskDirectNone", { a, b, h: H }))} <button type="button" class="linkish" id="deskDirectToRoute">${esc(t("deskDirectToRoute"))}</button></p>`;
         document.getElementById("deskDirectToRoute")?.addEventListener("click", () => setCard("route"));
+        if (rows.length) { lastDirect = { a, b, rows, at: new Date(), h: H }; document.getElementById("deskDirectPrintRow")?.removeAttribute("hidden"); }
       } catch (e) {
         out.innerHTML = `<div class="error">${esc(t("deskDepsErr"))}</div>`;
       }
     };
+    document.getElementById("deskDirectPrintBtn")?.addEventListener("click", () => {
+      const po = document.getElementById("deskPrintOut");
+      if (!po || !lastDirect) return;
+      po.innerHTML = directPrintHtml(lastDirect);
+      runPrintJob(t("preparingPrint"), () => {
+        setPageOrientation("portrait");
+        const done = () => { hidePrintPrep(); window.removeEventListener("afterprint", done); };
+        window.addEventListener("afterprint", done);
+        window.print();
+      });
+    });
     document.getElementById("deskDirectBtn")?.addEventListener("click", runDirect);
     document.getElementById("deskDirectTo")?.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runDirect(); } });
     // Terminaalista avatun pysäkin kortista yhdellä napilla takaisin koko terminaaliin (B9).
