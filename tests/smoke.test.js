@@ -1071,6 +1071,31 @@ async function a11yPerus(page) {
     && !!document.getElementById("deskPrintBtn"), { timeout: 20000 }).then(() => true).catch(() => false);
   platCard ? ok("palvelutiski (Lahti): terminaalin laiturin tunnus avaa laiturin kortin tulostusnappeineen")
            : fail("palvelutiski (Lahti): laiturin kortti ei avautunut: " + await page.evaluate(() => (document.getElementById("deskStopResults")?.textContent || "").replace(/\s+/g, " ").slice(0, 120)));
+  // Tiskin suora yhteys, vaihe 2: tuloste (puhdas funktio, kiinteä aineisto) ja määräpysäkin ARIA-combobox.
+  const dp = await page.evaluate(() => {
+    const h = directPrintHtml({ a: "A", b: "B", rows: [{ route: { shortName: "7" }, dep: 3600000, arr: 4200000, realtime: false }], at: new Date(2026, 11, 14, 9, 5), h: 12 });
+    const el = document.createElement("div"); el.innerHTML = h;
+    return { printOnly: !!el.querySelector(".print-only.desk-direct-print"), rows: el.querySelectorAll(".desk-direct-row").length,
+      src: !!el.querySelector(".desk-direct-print-src"), time: !!el.querySelector(".desk-direct-print-time") };
+  });
+  (dp.printOnly && dp.rows === 1 && dp.src && dp.time)
+    ? ok("tiski: suoran yhteyden tuloste sisältää rivit, lähderivin ja hakuhetken (print-only)")
+    : fail("tiski: directPrintHtml palautti " + JSON.stringify(dp));
+  if (platCard && await page.$("#deskDirectTo")) {
+    await page.type("#deskDirectTo", "Kauppatori", { delay: 25 });
+    if (await expect("#deskDirectList button[data-i]", "tiski: suoran yhteyden määräpysäkin ehdotukset", 15000)) {
+      await comboCheck(page, "tiski: suora yhteys", "#deskDirectTo", "#deskDirectList");
+      await page.keyboard.press("Enter");   // valitsee aktiivisen ehdotuksen ja ajaa haun
+      const res = await page.waitForFunction(() => !!document.querySelector("#deskDirectOut .desk-direct-row, #deskDirectOut .desk-direct-none, #deskDirectOut .error"),
+        { timeout: 20000 }).then(() => true).catch(() => false);
+      const st = await page.evaluate(() => ({ rows: document.querySelectorAll("#deskDirectOut .desk-direct-row").length,
+        none: !!document.querySelector("#deskDirectOut .desk-direct-none"), listClosed: document.getElementById("deskDirectList").hidden,
+        printVisible: !document.getElementById("deskDirectPrintRow").hidden }));
+      (res && st.listClosed && (st.rows ? st.printVisible : st.none && !st.printVisible))
+        ? ok(`tiski: suora yhteys valitulle pysäkille (${st.rows ? st.rows + " riviä, tulostusnappi näkyy" : "ei suoraa yhteyttä, ohjaus reittihakuun, ei tulostusnappia"})`)
+        : fail("tiski: suoran yhteyden valinta/tulos pielessä: " + JSON.stringify({ res, st }));
+    }
+  }
   // Puheen kieli FI/SV/EN: valinta muistetaan ja ohjaa mikrofonin localea + ääneenluvun kieltä
   const sl = await page.evaluate(() => {
     const btns = [...document.querySelectorAll(".desk .nl-field .nl-langs button")];

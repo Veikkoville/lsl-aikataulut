@@ -316,7 +316,7 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       reittioppaaseen) vihreä viikkoajossa · tarkistus 2026-12-10 (pisteet ja mittari: CoS 10.10., tarkennettu 26.11.)
       Oikea data: kolmella pysäkkiparilla (tavallinen, yksisuuntainen linja, väärä järjestys B ennen A) lähtö- ja
       saapumisajat täsmäävät feedin vastaukseen samalle vuorolle, ja väärä järjestys ei anna tulosriviä.
-- [ ] index.html: tiski vastaa suoraan yhteyteen, vaihe 2: tulostus ja ehdotuslista. Suoran yhteyden tulos (pysäkkikortin
+- [x] (PR, 2026-12-15) index.html: tiski vastaa suoraan yhteyteen, vaihe 2: tulostus ja ehdotuslista. Suoran yhteyden tulos (pysäkkikortin
       "Suora yhteys") tulostuu paperille (print-tyyli: otsikko, lähdöt, saapumisajat, lähde ja hakuhetki) ja määräpysäkin
       kenttä käyttää samaa ARIA-comboboxia kuin muut hakukentät (`bindPlaceInput`-apufunktio) nykyisen "ensimmäinen osuma" -haun
       sijaan, jolloin asiakaspalvelija näkee ehdotukset ja valitsee oikean pysäkin. Todennus: smoke: ehdotuslistassa
