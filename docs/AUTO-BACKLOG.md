@@ -652,6 +652,27 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       Pisteet: arvo 3/3 · kiire 3/3 · työ S · myynti 1/3 · uutuus 1/2 = 11
       Mittari: smoke-tarkistus (pysäkkisivun pyhä- ja lomarivi koukuilla) vihreä CI:ssä; käsin: joulupäivää edeltävällä viikolla
       Lahden pysäkkisivulla on pyhärivi · tarkistus 2026-12-26 (PR, 2026-11-28; kärkivuoro)
+- [ ] tests/kausivalidointi.js: uusi tarkistus 6, käsin tarkistetun poikkeuslistan tuoreus. Kahdella CONFIGS-kaupungilla on oma
+      `CONFIG.exceptions`-lista (`checked` 2026-09-23 ja 2026-09-25, viimeinen päivä 2027-05-06), ja silloin pyhäkooste
+      (`fillPyhaNotice` rivi noin 9468) ja `#/poikkeukset` (rivi noin 16638) käyttävät vain listaa eivätkä laske pyhää feedistä.
+      Mikään ajo ei kerro, kun lähellä olevaa pyhää ei ole tarkistettu uudelleen tai kun lista loppuu: 14.12.2026 toisen kaupungin
+      virallinen poikkeussivu kertoi uudenvuodenaatolle lisävuoroja, joita listassa ei ole, ja toisen listan kommentissa oli
+      syyskuulta auki jäänyt ristiriita, joka oli jo ratkennut. Lisää puhdas funktio `poikkeusTulos(exceptions, tanaan)`
+      `module.exports`iin (rivi noin 430) ja kutsu sitä runCityssä kaupungeille, joilla lista on, ilman verkkokutsuja. Päätös:
+      `checked` ei jäsenny -> WARN; listan jokin päivä (`from`) on 0-30 vrk:n päässä ja `checked` yli 60 vrk vanha -> WARN
+      "poikkeuslista tarkistamatta ennen <name> (tarkistettu X)"; listan viimeinen päivä (`to` tai `from`) on alle 45 vrk:n
+      päässä tai mennyt -> WARN "poikkeuslista loppuu X: pyhiä ei lasketa feedistä"; muuten PASS. Ei FAILia. Älä muuta listoja
+      äläkä `checked`-päiviä (ne ovat ylläpitäjän). Lisää tarkistus otsakekommenttiin (rivit noin 6-22). Todennus: uusi
+      tests/kausivalidointi-poikkeus.test.js tests/package.json:n test-ketjuun kiinteillä listoilla: ({checked "2026-09-23",
+      päivät 2026-12-24 ja 2027-05-06}, 2026-12-14) -> WARN tarkistamatta; (sama, 2026-10-01) -> PASS; ({checked "2026-09-25",
+      viimeinen 2027-05-06}, 2027-04-15) -> tulos sisältää loppuu-WARNin; ("syksy 2026", mikä tahansa) -> WARN; lisäksi ajo
+      nykyisillä CONFIGSilla (`extractConfigs`) ja sen tulos PR:ssä; `node --check tests/kausivalidointi.js`.
+      (tutkimuskierros 2026-12-14, lähde: kahden kaupungin viralliset poikkeussivut 14.12.2026 verrattuna CONFIG.exceptionsiin)
+      Pisteet: arvo 2/3 · kiire 2/3 · työ S · myynti 1/3 · uutuus 0/2 = 7
+      Mittari: kausivalidoinnin lokissa on poikkeuslistarivi molemmille kaupungeille, ja huhtikuun 2027 ajossa loppuu-WARN näkyy
+      ennen kuin lista päättyy 6.5.2027 · tarkistus 2027-04-15 (pisteet ja mittari: CoS 14.12.)
+      Oikea data: WARN-rivit verrataan kaupunkien virallisiin poikkeussivuihin kahdessa tapauksessa (tarkistamaton pyhä ja
+      loppuva lista); 14.12.2026 vertailu on tämän rivin lähde.
 
 ## Tehdyt
 
