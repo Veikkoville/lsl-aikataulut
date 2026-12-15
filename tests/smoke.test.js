@@ -2137,13 +2137,21 @@ async function a11yPerus(page) {
     : fail("palvelutiski B5: lähtöaika ja viive: " + JSON.stringify(b5));
 
   // B7: sarkainpolku tulostusnappeihin (ennen linjakortin ensimmäiseen 77 ja pysäkkikortin 35 painallusta).
+  // Viimeisimpien hakujen pikanapit (#deskQuick [data-r], 0-5 kpl) eivät kuulu mitattavaan polkuun: ne syntyvät smoken
+  // aiemmista hauista, ja reittihaku tallentuu vain onnistuessaan, joten määrä riippuu kellonajasta (15.12.2026: 5 kpl
+  // illalla, 3 kpl aiemmissa ajoissa -> 16 painallusta ja punainen CI ilman sovelluksen muutosta). Ohitetut lasketaan
+  // polulta ja vähennetään, ja raakaluku näkyy tuloksessa.
   const tabsTo = async sel => {
     await page.evaluate(() => { const q = document.getElementById("deskStop"); q.value = ""; q.focus(); });
+    let rec = 0;
     for (let i = 1; i <= 60; i++) {
       await page.keyboard.press("Tab");
-      if (await page.evaluate(s => !!document.activeElement && document.activeElement.matches(s), sel)) return i;
+      const a = await page.evaluate(s => ({ hit: !!document.activeElement && document.activeElement.matches(s),
+        rec: !!document.activeElement && document.activeElement.matches("#deskQuick button.desk-chip[data-r]") }), sel);
+      if (a.hit) return { n: i - rec, raw: i, rec };
+      if (a.rec) rec++;
     }
-    return -1;
+    return { n: -1, raw: -1, rec };
   };
   await page.evaluate(() => document.querySelector("#deskDeps .desk-terminal-plats a.dep-plat")?.click());
   await platOpen();
@@ -2153,8 +2161,9 @@ async function a11yPerus(page) {
   await page.waitForFunction(() => !document.getElementById("deskCardLine").hidden && !!document.querySelector("#deskLineCard .deskLinePrint")
     && !!document.querySelector("#deskLineDeps table.deps, #deskLineDeps p.muted:not(:empty)"), { timeout: 30000 }).catch(() => {});
   const tabLine = await tabsTo("#deskLineCard .deskLinePrint");
-  (tabStop > 0 && tabStop <= 15 && tabLine > 0 && tabLine <= 30)
-    ? ok(`palvelutiski B7: sarkainpolku hausta pysäkkikortin tulostusnappiin ${tabStop} ja linjakortin ensimmäiseen tulostenappiin ${tabLine} painallusta`)
+  (tabStop.n > 0 && tabStop.n <= 15 && tabLine.n > 0 && tabLine.n <= 30)
+    ? ok(`palvelutiski B7: sarkainpolku hausta pysäkkikortin tulostusnappiin ${tabStop.n} ja linjakortin ensimmäiseen tulostenappiin ${tabLine.n} painallusta` +
+      ` (viimeisimpien hakujen pikanappeja ohitettu ${tabStop.rec}, raakaluvut ${tabStop.raw} ja ${tabLine.raw})`)
     : fail("palvelutiski B7: sarkainpolku: " + JSON.stringify({ tabStop, tabLine }));
 
   // B7: pikanäppäimet. "/" ja Ctrl+K hakuun, Alt+3 reittikortti, Alt+1 pysäkkikortti, ? avaa ohjeen ja Esc sulkee sen.
