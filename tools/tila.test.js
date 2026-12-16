@@ -104,7 +104,7 @@ test("kokoa: vanhat tapahtumat karsitaan ja määrä rajataan", () => {
 
 const DATAVAHDIT = PALVELUT.filter(p => p.datavahti);
 const DM = DATAVAHDIT.find(p => !p.url);
-const ajo = (conclusion, tuntiaSitten = 3) => ({ conclusion, run_started_at: new Date(NYT.getTime() - tuntiaSitten * 3600000).toISOString() });
+const ajo = (conclusion, tuntiaSitten = 3, edellinen = null) => ({ conclusion, run_started_at: new Date(NYT.getTime() - tuntiaSitten * 3600000).toISOString(), edellinen });
 
 test("datavahti: viisi ilman julkista sivua, kaksi julkaistua demoa sivun kanssa, yksilöivät tunnukset ja repot", () => {
   assert.deepStrictEqual(DATAVAHDIT.filter(p => !p.url).map(p => p.id), ["de-minimis-rekisteri", "tapahtumaluvat", "uimavesitiedotus", "kulttuurivierailut", "elinvoimapaketti"]);
@@ -121,15 +121,34 @@ test("datavahti: viisi ilman julkista sivua, kaksi julkaistua demoa sivun kanssa
   }
 });
 
-test("datavahti: tuore vihreä ajo toimii, punainen on tarkistettavana (ei häiriö, 16.12.2026)", () => {
+test("datavahti: tuore vihreä ajo toimii; yksi punainen vihreän jälkeen toimii, kaksi peräkkäistä on häiriö (16.12.2026)", () => {
   const ok = datavahtiTila(DM, null, ajo("success"), NYT);
   assert.strictEqual(ok.tila, "toimii");
   assert.match(ok.kuvaus, /esitellään pyynnöstä/);
-  assert.match(ok.kuvaus, /kunnossa/);
-  const punainen = datavahtiTila(DM, null, ajo("failure"), NYT);
-  assert.strictEqual(punainen.tila, "tarkistettavana");
-  assert.match(punainen.kuvaus, /huomasi muutoksen demossa tai sen ulkoisessa lähteessä\. Asia tarkistetaan\./);
-  assert.strictEqual(datavahtiTila(DM, null, ajo("timed_out"), NYT).tila, "tarkistettavana");
+  assert.match(ok.kuvaus, /: demo toimi\.$/);
+  const vihrea = ajo("success", 27);
+  const yksi = datavahtiTila(DM, null, ajo("failure", 3, vihrea), NYT);
+  assert.strictEqual(yksi.tila, "toimii");
+  assert.match(yksi.kuvaus, /Datavahti 5\.10\.2026 klo \d\d\.\d\d: demo toimi\. Uusin ajo 6\.10\.2026 .* ei mennyt läpi\. Häiriö kirjataan, jos sama toistuu seuraavassa ajossa\./);
+  assert.strictEqual(datavahtiTila(DM, null, ajo("timed_out", 3, vihrea), NYT).tila, "toimii");
+  const kaksi = datavahtiTila(DM, null, ajo("failure", 3, ajo("failure", 27)), NYT);
+  assert.strictEqual(kaksi.tila, "hairio");
+  assert.match(kaksi.kuvaus, /löysi demosta vian kahdessa peräkkäisessä ajossa \(viimeksi 6\.10\.2026 klo \d\d\.\d\d\), ja korjaus on kesken\./);
+  assert.strictEqual(datavahtiTila(DM, null, ajo("failure", 3, ajo("timed_out", 27)), NYT).tila, "hairio");
+  assert.strictEqual(datavahtiTila(DM, null, ajo("timed_out", 3, ajo("failure", 27)), NYT).tila, "hairio");
+  // Vihreä ajo punaisten jälkeen palauttaa toimivaksi.
+  assert.strictEqual(datavahtiTila(DM, null, ajo("success", 3, ajo("failure", 27)), NYT).tila, "toimii");
+  // Tarkistettavana-tilaa ei enää tuoteta millään ajoyhdistelmällä.
+  for (const a of ["success", "failure", "timed_out", "cancelled"]) for (const b of [null, "success", "failure", "timed_out", "cancelled"]) {
+    assert.notStrictEqual(datavahtiTila(DM, null, ajo(a, 3, b && ajo(b, 27)), NYT).tila, "tarkistettavana", a + "/" + b);
+  }
+});
+
+test("datavahti: punainen ajo ilman edeltävää onnistunutta ajoa on ei_tietoa ilman julkista sivua", () => {
+  const ilman = datavahtiTila(DM, null, ajo("failure"), NYT);
+  assert.strictEqual(ilman.tila, "ei_tietoa");
+  assert.match(ilman.kuvaus, /ei mennyt läpi, eikä sitä edeltävää onnistunutta ajoa ole\./);
+  assert.strictEqual(datavahtiTila(DM, null, ajo("failure", 3, ajo("cancelled", 27)), NYT).tila, "ei_tietoa");
 });
 
 test("datavahti: lukematon, puuttuva, vanha tai keskeytynyt ajo ei ole koskaan toimii ilman julkista sivua", () => {
@@ -149,7 +168,10 @@ test("datavahti: julkaistun demon sivu on perusehto", () => {
   const lukematon = datavahtiTila(julkaistu, OK, null, NYT);
   assert.strictEqual(lukematon.tila, "toimii");
   assert.match(lukematon.kuvaus, /ei saatu luettua/);
-  assert.strictEqual(datavahtiTila(julkaistu, OK, ajo("failure"), NYT).tila, "tarkistettavana");
+  assert.strictEqual(datavahtiTila(julkaistu, OK, ajo("failure", 3, ajo("success", 27)), NYT).tila, "toimii");
+  // Julkinen sivu vastaa, mutta datavahdin punainen ajo ilman edeltävää vihreää: sivu on mitattu, joten toimii.
+  assert.strictEqual(datavahtiTila(julkaistu, OK, ajo("failure"), NYT).tila, "toimii");
+  assert.strictEqual(datavahtiTila(julkaistu, OK, ajo("failure", 3, ajo("failure", 27)), NYT).tila, "hairio");
   // Sivu, joka ei vastaa, on häiriö datavahdin tuloksesta riippumatta.
   assert.strictEqual(datavahtiTila(julkaistu, { ok: false, syy: "HTTP 500" }, ajo("failure"), NYT).tila, "hairio");
 });
@@ -166,14 +188,22 @@ test("datavahti: GitHubin vastaus luetaan oikein (404 = ei näkyvyyttä, tyhjä 
     const virhe = console.error;
     console.error = () => {};
     try { assert.strictEqual(await haeDatavahti("Veikkoville/uimavesi"), null); } finally { console.error = virhe; }
-    assert.match(kutsut[0].url, /\/repos\/Veikkoville\/uimavesi\/actions\/workflows\/datavahti\.yml\/runs\?status=completed&branch=master/);
+    assert.match(kutsut[0].url, /\/repos\/Veikkoville\/uimavesi\/actions\/workflows\/datavahti\.yml\/runs\?status=completed&branch=master&per_page=2&/);
     assert.strictEqual(kutsut[0].auth, "Bearer oma", "ilman lukutokenia käytetään GITHUB_TOKENia");
     process.env.DATAVAHTI_TOKEN = "luku";
     global.fetch = vastaa(200, { total_count: 0, workflow_runs: [] });
     assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), { puuttuu: true });
     assert.strictEqual(kutsut[1].auth, "Bearer luku");
     global.fetch = vastaa(200, { workflow_runs: [{ conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z", html_url: "https://github.com/x" }] });
-    assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), { conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z" });
+    assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), { conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z", edellinen: null });
+    global.fetch = vastaa(200, { workflow_runs: [
+      { conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z" },
+      { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
+    ] });
+    assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), {
+      conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z",
+      edellinen: { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
+    });
   } finally {
     global.fetch = alkup;
     for (const [k, v] of Object.entries(ymp)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
