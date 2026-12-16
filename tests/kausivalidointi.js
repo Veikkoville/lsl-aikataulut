@@ -8,8 +8,9 @@
 //     uusi serviceId = WARN → tarkista osuuko KOUL/LOMA-tunnistus (sama luokittelu
 //     kuin tuotteessa: /koul/i, /loma/i, \bKP\b, \bLP\b — Lahti 12.8. opetti että
 //     feedi voi vaihtaa lyhennekäytäntöä hiljaa, ja leimat katoavat ilman virhettä).
-//  2) Käytäväpresettien elinvoima: jokaisella presetin linjalla vuoroja D+7 (FAIL
-//     jos 0) ja D+35 (WARN jos 0 = kausivaihtoennakko, Kajaani-luokan vika) sekä
+//  2) Käytäväpresettien elinvoima (presettiTulos): jokaisella presetin linjalla vuoroja
+//     D+7-viikolla (FAIL jos 0 myös D+35:nä, WARN jos linja palaa = loman tauko) ja
+//     D+35 (WARN jos 0 = kausivaihtoennakko, Kajaani-luokan vika) sekä
 //     parittainen yhteisten pysäkkien määrä ≥ 3 (WARN — corridorNoShared-raja).
 //  3) Solmupysäkin pulssi: centerStopNames[0]-lähtömäärä D+7 vs D+35; WARN jos 0
 //     tai muutos > 40 % (kausivaihto tulossa → presetit ja näytteet tarkistettava).
@@ -223,6 +224,18 @@ function poikkeusTulos(exceptions, tanaan) {
   return { level: syyt.length ? "WARN" : "PASS", syyt };
 }
 
+// Presettilinjan elinvoima (16.12.2026): lähiviikon (D+7..+6) 0 vuoroa on FAIL vain, jos linja ei aja myöskään
+// D+35-viikolla. Koulupäivälinjat (Kajaani 2, Raasepori 134) ovat joululomalla 23.12.-6.1. tyhjiä koko viikkoikkunan
+// ja palaavat 7.1., mikä antoi väärän "presetti kuollut" -FAILin 16.12.2026. Kuollut presetti on tyhjä kummallakin
+// viikolla. Sama koskee talvi-, syys- ja pääsiäislomaa. Palauttaa { level, syy } tai null (linja ajaa molemmilla viikoilla).
+function presettiTulos(loytyi, near, far, line, dNear, dFar) {
+  if (!loytyi) return { level: "FAIL", syy: `linjaa ${line} ei löydy syötteestä (shortName vaihtunut tai linja lakkautettu)` };
+  if (near === 0 && far === 0) return { level: "FAIL", syy: `linjalla ${line} 0 vuoroa viikoilla ${dNear}+6 pv ja ${dFar}+6 pv: presetti kuollut (vrt. Kajaani 12.8.)` };
+  if (near === 0) return { level: "WARN", syy: `linjalla ${line} 0 vuoroa viikolla ${dNear}+6 pv, ${far} vuoroa ${dFar}: tauko (esim. koulujen loma), tarkista ettei syötteessä ole aukkoa` };
+  if (far === 0) return { level: "WARN", syy: `linjalla ${line} 0 vuoroa viikolla ${dFar}+6 pv — kausivaihto tulossa, tarkista presetti` };
+  return null;
+}
+
 // Viikkoikkuna (30.9.2026): osa presettien linjoista ajaa vain osan viikkoa (Lappeenrannan 12 on pe- ja
 // la-iltojen linja), joten yksi tarkistuspäivä antoi väärän FAILin. Jos päivän vuorot ovat 0, katsotaan
 // saman viikon muut kuusi päivää ennen FAILia tai WARNia. Tavallisessa tapauksessa kyselyjä ei tule lisää.
@@ -362,9 +375,8 @@ async function runCity(key, cfg, feedsByRouter, baseline, dNear, dFar) {
       perLine.set(line, { near, far, stops, nearWeek });
       // Puuttuva tunnus erikseen (10.10.2026): Raaseporin "192V" muuttui syötteessä muotoon "192_V", ja
       // "0 vuoroa" olisi ohjannut etsimään aikataulua eikä tunnusta. Päivittäinen vahti: tests/datavahti.js.
-      if (!routes.length) log("FAIL", key, `presetti ${corr.key}`, `linjaa ${line} ei löydy syötteestä (shortName vaihtunut tai linja lakkautettu)`);
-      else if (near === 0) log("FAIL", key, `presetti ${corr.key}`, `linjalla ${line} 0 vuoroa viikolla ${dNear}+6 pv: presetti kuollut (vrt. Kajaani 12.8.)`);
-      else if (far === 0) log("WARN", key, `presetti ${corr.key}`, `linjalla ${line} 0 vuoroa viikolla ${dFar}+6 pv — kausivaihto tulossa, tarkista presetti`);
+      const pt = presettiTulos(routes.length > 0, near, far, line, dNear, dFar);
+      if (pt) log(pt.level, key, `presetti ${corr.key}`, pt.syy);
       else if (nearWeek || farWeek) console.log(`  [${key}] presetti ${corr.key}: linja ${line} ajaa vain osan viikkoa (0 vuoroa ${nearWeek ? dNear : dFar}, viikolla ${nearWeek ? near : far})`);
       await sleep(QUERY_GAP_MS);
     }
@@ -465,4 +477,4 @@ if (require.main === module) (async () => {
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error("kausivalidointi kaatui: " + e.message); process.exit(2); });
 
-module.exports = { classify, pulssiTulos, hinnastoTulos, poikkeusTulos, extractConfigs, extractFaresInEffect, areaRouteIds, tripServiceId };   // extractConfigs: myös tests/datavahti.js
+module.exports = { classify, pulssiTulos, hinnastoTulos, poikkeusTulos, presettiTulos, extractConfigs, extractFaresInEffect, areaRouteIds, tripServiceId };   // extractConfigs: myös tests/datavahti.js
