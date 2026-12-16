@@ -22,6 +22,8 @@ const fs = require("fs");
 
 const SYKE_RAJA_H = 36;        // sama raja kuin kuulutusvahdin workerin valvonnassa (wrangler.toml)
 const DATAVAHTI_RAJA_H = 50;   // datavahti ajaa kerran vuorokaudessa; GitHubin ajastus voi myöhästyä tunteja
+const DATAVAHTI_VALI_H = 6;    // edellinen ajo on vähintään näin paljon vanhempi: saman yön ajastin- ja varakopioajo tai käsin
+                               // käynnistetyt uusinnat eivät ole kaksi peräkkäistä ajoa (16.12.2026)
 const VANHENEE_TUNTIA = 12;    // sivu näyttää tätä vanhemman tiedoston vanhentuneena (GitHubin ajastus voi viivästyä)
 const TAPAHTUMIA_ENINTAAN = 10;
 const TAPAHTUMA_IKA_PV = 90;
@@ -162,7 +164,6 @@ function kokoa(edellinen, palvelut, nyt) {
     const ennen = vanhat.get(p.id);
     if (!ennen || ennen === p.tila) continue;
     let teksti = p.nimi + ": " + TILATEKSTI[p.tila] + " (aiemmin " + TILATEKSTI[ennen] + ").";
-    if (ennen === "tarkistettavana" && p.tila === "toimii") teksti = p.nimi + ": tarkistettu, toimii.";
     if (p.tila === "hairio" || p.tila === "tarkistettavana") teksti += " " + p.kuvaus;
     uudet.push({ aika: iso, palvelu: p.id, teksti });
   }
@@ -233,14 +234,27 @@ async function github(polku, repo = process.env.GITHUB_REPOSITORY, token = proce
   return res.json();
 }
 
-// Datavahdin kaksi viimeisintä valmista ajoa masterissa. Yksityinen repo vastaa 404, jos token ei näe sitä: silloin null.
+// Edellinen ajo: uusin valmis ajo, joka alkoi vähintään DATAVAHTI_VALI_H ja enintään DATAVAHTI_RAJA_H tuntia ennen viimeisintä.
+// Keskeytynyt ajo ohitetaan. Ilman sellaista edellinen on null (punainen ajo jää silloin mittaamattomaksi).
+function edellinenAjo(ajot) {
+  const [uusin, ...vanhemmat] = ajot;
+  const t0 = new Date(uusin.run_started_at).getTime();
+  const ed = vanhemmat.find(a => {
+    const ero = (t0 - new Date(a.run_started_at).getTime()) / 3600000;
+    return a.conclusion !== "cancelled" && ero >= DATAVAHTI_VALI_H;
+  });
+  if (!ed || (t0 - new Date(ed.run_started_at).getTime()) / 3600000 > DATAVAHTI_RAJA_H) return null;
+  return { conclusion: ed.conclusion, run_started_at: ed.run_started_at };
+}
+
+// Datavahdin viimeisimmät valmiit ajot masterissa. Yksityinen repo vastaa 404, jos token ei näe sitä: silloin null.
 async function haeDatavahti(repo) {
   const token = (process.env.DATAVAHTI_TOKEN || "").trim() || process.env.GH_TOKEN;
   try {
-    const d = await github("/actions/workflows/datavahti.yml/runs?status=completed&branch=master&per_page=2&exclude_pull_requests=true", repo, token);
-    const [run, ed] = d.workflow_runs || [];
-    return run
-      ? { conclusion: run.conclusion, run_started_at: run.run_started_at, edellinen: ed ? { conclusion: ed.conclusion, run_started_at: ed.run_started_at } : null }
+    const d = await github("/actions/workflows/datavahti.yml/runs?status=completed&branch=master&per_page=10&exclude_pull_requests=true", repo, token);
+    const ajot = d.workflow_runs || [];
+    return ajot.length
+      ? { conclusion: ajot[0].conclusion, run_started_at: ajot[0].run_started_at, edellinen: edellinenAjo(ajot) }
       : { puuttuu: true };
   } catch (e) {
     console.error("datavahti: " + e.message + (/HTTP 404/.test(e.message) ? " (token ei näe repoa: TILA_LUKU_TOKEN puuttuu tai ei kata sitä)" : ""));
@@ -292,7 +306,7 @@ async function main() {
   for (const t of tiedosto.tapahtumat.filter(t => t.aika === tiedosto.paivitetty)) console.log("TAPAHTUMA " + t.teksti);
 }
 
-module.exports = { PALVELUT, SYKE_RAJA_H, DATAVAHTI_RAJA_H, sivunTila, reittarinTila, luvatTila, datavahtiTila, haeDatavahti, kokoa, tarkistaSivu };
+module.exports = { PALVELUT, SYKE_RAJA_H, DATAVAHTI_RAJA_H, DATAVAHTI_VALI_H, edellinenAjo, sivunTila, reittarinTila, luvatTila, datavahtiTila, haeDatavahti, kokoa, tarkistaSivu };
 
 if (require.main === module) {
   main().catch(e => { console.error(e); process.exit(1); });

@@ -1,7 +1,7 @@
 // Tilasivun päätökset (tools/tila.js). Aja: node --test tools/tila.test.js
 const test = require("node:test");
 const assert = require("node:assert");
-const { PALVELUT, SYKE_RAJA_H, DATAVAHTI_RAJA_H, sivunTila, reittarinTila, luvatTila, datavahtiTila, haeDatavahti, kokoa } = require("./tila.js");
+const { PALVELUT, SYKE_RAJA_H, DATAVAHTI_RAJA_H, DATAVAHTI_VALI_H, edellinenAjo, sivunTila, reittarinTila, luvatTila, datavahtiTila, haeDatavahti, kokoa } = require("./tila.js");
 
 const [REITTARI, LUVAT, JATE] = PALVELUT;
 const OK = { ok: true };
@@ -81,13 +81,13 @@ test("kokoa: tilan muutos kirjaa tapahtuman, sama tila ei", () => {
   assert.match(palautui.tapahtumat[0].teksti, /toimii \(aiemmin häiriö\)/);
 });
 
-test("kokoa: tarkistettavana kirjataan kuvauksineen, ja paluu toimivaksi on tarkistettu", () => {
+test("kokoa: edellisen tiedoston tarkistettavana kirjataan kuvauksineen, ja paluu toimivaksi on tavallinen tilamuutos", () => {
   const ed = kokoa(null, [palvelu("kesatyosetelit", "toimii")], new Date("2026-10-06T05:00:00Z"));
   const d = kokoa(ed, [{ ...palvelu("kesatyosetelit", "tarkistettavana"), kuvaus: "Datavahti huomasi muutoksen." }], NYT);
   assert.strictEqual(d.tapahtumat.length, 1);
   assert.strictEqual(d.tapahtumat[0].teksti, "kesatyosetelit: tarkistettavana (aiemmin toimii). Datavahti huomasi muutoksen.");
   const palautui = kokoa(d, [palvelu("kesatyosetelit", "toimii")], new Date("2026-10-06T07:00:00Z"));
-  assert.strictEqual(palautui.tapahtumat[0].teksti, "kesatyosetelit: tarkistettu, toimii.");
+  assert.strictEqual(palautui.tapahtumat[0].teksti, "kesatyosetelit: toimii (aiemmin tarkistettavana).");
   const hairioksi = kokoa(d, [palvelu("kesatyosetelit", "hairio")], new Date("2026-10-06T07:00:00Z"));
   assert.match(hairioksi.tapahtumat[0].teksti, /häiriö \(aiemmin tarkistettavana\)/);
 });
@@ -188,7 +188,7 @@ test("datavahti: GitHubin vastaus luetaan oikein (404 = ei näkyvyyttä, tyhjä 
     const virhe = console.error;
     console.error = () => {};
     try { assert.strictEqual(await haeDatavahti("Veikkoville/uimavesi"), null); } finally { console.error = virhe; }
-    assert.match(kutsut[0].url, /\/repos\/Veikkoville\/uimavesi\/actions\/workflows\/datavahti\.yml\/runs\?status=completed&branch=master&per_page=2&/);
+    assert.match(kutsut[0].url, /\/repos\/Veikkoville\/uimavesi\/actions\/workflows\/datavahti\.yml\/runs\?status=completed&branch=master&per_page=10&/);
     assert.strictEqual(kutsut[0].auth, "Bearer oma", "ilman lukutokenia käytetään GITHUB_TOKENia");
     process.env.DATAVAHTI_TOKEN = "luku";
     global.fetch = vastaa(200, { total_count: 0, workflow_runs: [] });
@@ -204,8 +204,27 @@ test("datavahti: GitHubin vastaus luetaan oikein (404 = ei näkyvyyttä, tyhjä 
       conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z",
       edellinen: { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
     });
+    // Saman yön varakopioajo ja käsin käynnistetty uusinta ohitetaan, ja keskeytynyt ajo ohitetaan.
+    global.fetch = vastaa(200, { workflow_runs: [
+      { conclusion: "failure", run_started_at: "2026-10-06T00:47:00Z" },
+      { conclusion: "failure", run_started_at: "2026-10-06T00:23:00Z" },
+      { conclusion: "cancelled", run_started_at: "2026-10-05T12:00:00Z" },
+      { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
+    ] });
+    assert.deepStrictEqual((await haeDatavahti("Veikkoville/uimavesi")).edellinen, { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" });
   } finally {
     global.fetch = alkup;
     for (const [k, v] of Object.entries(ymp)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
+});
+
+test("datavahti: edellinen ajo on 6-50 tuntia vanhempi; muuten sitä ei ole", () => {
+  const a = (conclusion, iso) => ({ conclusion, run_started_at: iso });
+  assert.strictEqual(DATAVAHTI_VALI_H, 6);
+  assert.deepStrictEqual(edellinenAjo([a("failure", "2026-10-06T00:47:00Z"), a("failure", "2026-10-06T00:23:00Z")]), null, "25 min ero ei ole kaksi ajoa");
+  assert.deepStrictEqual(edellinenAjo([a("failure", "2026-10-06T06:23:00Z"), a("failure", "2026-10-06T00:23:00Z")]), a("failure", "2026-10-06T00:23:00Z"));
+  assert.deepStrictEqual(edellinenAjo([a("failure", "2026-10-06T00:23:00Z"), a("success", "2026-10-03T00:23:00Z")]), null, "72 h vanha vihreä ei kerro tilasta");
+  assert.deepStrictEqual(edellinenAjo([a("failure", "2026-10-06T00:23:00Z")]), null);
+  // Edellisen puuttuessa yksi punainen ajo on mittaamaton, ei toimii.
+  assert.strictEqual(datavahtiTila(DM, null, ajo("failure", 3, null), NYT).tila, "ei_tietoa");
 });
