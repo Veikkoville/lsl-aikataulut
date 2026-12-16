@@ -60,7 +60,9 @@ const PALVELUT = [
   { id: "elinvoimapaketti", nimi: "Savikurki Elinvoimapaketti", url: null, datavahti: "Veikkoville/elinvoimapaketti" },
 ];
 
-const TILATEKSTI = { toimii: "toimii", hairio: "häiriö", ei_tietoa: "ei tietoa" };
+// tarkistettavana (16.12.2026, Ville): datavahdin punainen ajo kertoo muutoksesta demossa tai sen ulkoisessa lähteessä, esimerkiksi kunnan
+// sivulla, ei siitä, että palvelu olisi rikki. Häiriö jää tilanteisiin, joissa sivu ei vastaa tai valvonta löytää palvelusta vian.
+const TILATEKSTI = { toimii: "toimii", tarkistettavana: "tarkistettavana", hairio: "häiriö", ei_tietoa: "ei tietoa" };
 
 function aika(iso) {
   const d = new Date(iso);
@@ -131,7 +133,7 @@ function datavahtiTila(p, sivu, ajo, nyt) {
   if (ika > DATAVAHTI_RAJA_H) return mittaamaton("Datavahti ajoi viimeksi " + milloin + ", yli " + DATAVAHTI_RAJA_H + " tuntia sitten.");
   if (ajo.conclusion === "success") return { tila: "toimii", kuvaus: alku + "Datavahti " + milloin + ": demo ja sen ulkoiset lähteet olivat kunnossa." };
   if (ajo.conclusion === "failure" || ajo.conclusion === "timed_out") {
-    return { tila: "hairio", kuvaus: alku + "Datavahti " + milloin + " löysi vian: demo tai sen ulkoinen lähde on muuttunut, ja selvitys on kesken." };
+    return { tila: "tarkistettavana", kuvaus: alku + "Datavahti " + milloin + " huomasi muutoksen demossa tai sen ulkoisessa lähteessä. Asia tarkistetaan." };
   }
   return mittaamaton("Viimeisin datavahti " + milloin + " keskeytyi.");
 }
@@ -146,7 +148,8 @@ function kokoa(edellinen, palvelut, nyt) {
     const ennen = vanhat.get(p.id);
     if (!ennen || ennen === p.tila) continue;
     let teksti = p.nimi + ": " + TILATEKSTI[p.tila] + " (aiemmin " + TILATEKSTI[ennen] + ").";
-    if (p.tila === "hairio") teksti += " " + p.kuvaus;
+    if (ennen === "tarkistettavana" && p.tila === "toimii") teksti = p.nimi + ": tarkistettu, toimii.";
+    if (p.tila === "hairio" || p.tila === "tarkistettavana") teksti += " " + p.kuvaus;
     uudet.push({ aika: iso, palvelu: p.id, teksti });
   }
   const raja = nyt.getTime() - TAPAHTUMA_IKA_PV * 86400000;

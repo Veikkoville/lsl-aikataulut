@@ -81,6 +81,17 @@ test("kokoa: tilan muutos kirjaa tapahtuman, sama tila ei", () => {
   assert.match(palautui.tapahtumat[0].teksti, /toimii \(aiemmin häiriö\)/);
 });
 
+test("kokoa: tarkistettavana kirjataan kuvauksineen, ja paluu toimivaksi on tarkistettu", () => {
+  const ed = kokoa(null, [palvelu("kesatyosetelit", "toimii")], new Date("2026-10-06T05:00:00Z"));
+  const d = kokoa(ed, [{ ...palvelu("kesatyosetelit", "tarkistettavana"), kuvaus: "Datavahti huomasi muutoksen." }], NYT);
+  assert.strictEqual(d.tapahtumat.length, 1);
+  assert.strictEqual(d.tapahtumat[0].teksti, "kesatyosetelit: tarkistettavana (aiemmin toimii). Datavahti huomasi muutoksen.");
+  const palautui = kokoa(d, [palvelu("kesatyosetelit", "toimii")], new Date("2026-10-06T07:00:00Z"));
+  assert.strictEqual(palautui.tapahtumat[0].teksti, "kesatyosetelit: tarkistettu, toimii.");
+  const hairioksi = kokoa(d, [palvelu("kesatyosetelit", "hairio")], new Date("2026-10-06T07:00:00Z"));
+  assert.match(hairioksi.tapahtumat[0].teksti, /häiriö \(aiemmin tarkistettavana\)/);
+});
+
 test("kokoa: vanhat tapahtumat karsitaan ja määrä rajataan", () => {
   const vanha = { aika: "2026-06-01T00:00:00Z", palvelu: "x", teksti: "vanha" };
   const tuoreet = Array.from({ length: 12 }, (_, i) => ({ aika: "2026-10-0" + (1 + (i % 5)) + "T00:00:00Z", palvelu: "x", teksti: "t" + i }));
@@ -110,13 +121,15 @@ test("datavahti: viisi ilman julkista sivua, kaksi julkaistua demoa sivun kanssa
   }
 });
 
-test("datavahti: tuore vihreä ajo toimii, punainen on häiriö", () => {
+test("datavahti: tuore vihreä ajo toimii, punainen on tarkistettavana (ei häiriö, 16.12.2026)", () => {
   const ok = datavahtiTila(DM, null, ajo("success"), NYT);
   assert.strictEqual(ok.tila, "toimii");
   assert.match(ok.kuvaus, /esitellään pyynnöstä/);
   assert.match(ok.kuvaus, /kunnossa/);
-  assert.strictEqual(datavahtiTila(DM, null, ajo("failure"), NYT).tila, "hairio");
-  assert.strictEqual(datavahtiTila(DM, null, ajo("timed_out"), NYT).tila, "hairio");
+  const punainen = datavahtiTila(DM, null, ajo("failure"), NYT);
+  assert.strictEqual(punainen.tila, "tarkistettavana");
+  assert.match(punainen.kuvaus, /huomasi muutoksen demossa tai sen ulkoisessa lähteessä\. Asia tarkistetaan\./);
+  assert.strictEqual(datavahtiTila(DM, null, ajo("timed_out"), NYT).tila, "tarkistettavana");
 });
 
 test("datavahti: lukematon, puuttuva, vanha tai keskeytynyt ajo ei ole koskaan toimii ilman julkista sivua", () => {
@@ -136,7 +149,9 @@ test("datavahti: julkaistun demon sivu on perusehto", () => {
   const lukematon = datavahtiTila(julkaistu, OK, null, NYT);
   assert.strictEqual(lukematon.tila, "toimii");
   assert.match(lukematon.kuvaus, /ei saatu luettua/);
-  assert.strictEqual(datavahtiTila(julkaistu, OK, ajo("failure"), NYT).tila, "hairio");
+  assert.strictEqual(datavahtiTila(julkaistu, OK, ajo("failure"), NYT).tila, "tarkistettavana");
+  // Sivu, joka ei vastaa, on häiriö datavahdin tuloksesta riippumatta.
+  assert.strictEqual(datavahtiTila(julkaistu, { ok: false, syy: "HTTP 500" }, ajo("failure"), NYT).tila, "hairio");
 });
 
 test("datavahti: GitHubin vastaus luetaan oikein (404 = ei näkyvyyttä, tyhjä = ei ajoja)", async () => {
