@@ -5167,6 +5167,64 @@ const CONFIGS = {
           en: "This information is compiled from Föli's official price list (valid from 1 January 2026) and checked on {date}. This is an unofficial service: please confirm current prices and terms at foli.fi." },
         sourceLink: { fi: "Virallinen hinnasto (foli.fi)", sv: "Officiell prislista (foli.fi)", en: "Official price list (foli.fi)" },
       },
+      // Hinnat 4.1.2027 alkaen (faresInEffect vaihtaa ne itse sinä päivänä). Lähde: Fölin sivu "Fölin hinnat 4.1.2027 alkaen"
+      // (www.foli.fi/fi/fölin-hinnat-412027-alkaen) sekä uutiset 8.12. (hinnat ja alennukset) ja 16.12.2026 (lähimaksun
+      // 30 päivän hintakatto), luettu 16.12.2026. Päätökset: Turun kaupunkiseudun joukkoliikennelautakunta 9.12.2026 § 153
+      // (alennus asuinkunnasta riippumatta, yölisä ja alennusryhmien päiväalennus pois) ja § 154 (hinnat, kampanja 4.1.-30.9.2027).
+      // Kertalipussa ei ole alennusryhmän hintaa, joten reduced = aikuisen hinta kuten ennenkin. Vuorokauden hintakaton
+      // summaa ei ole julkaistu ("säilyy ennallaan"), joten caps-teksti ei kerro sitä; capDay on vihkon vuorokausilippu.
+      // 7 päivän hintakatto poistuu, joten capWeek on tyhjä. Kampanjan päätyttyä (1.10.2027) pitkien kausien hinnat tarkistetaan.
+      next: {
+        from: "2027-01-04",
+        checked: "16.12.2026",
+        noticeBefore: {
+          fi: "Fölin hinnat muuttuvat 4.1.2027, ja sivu vaihtuu silloin uusiin hintoihin.",
+          sv: "Fölis priser ändras 4.1.2027, och sidan visar då de nya priserna.",
+          en: "Föli fares change on 4.1.2027, and this page will then show the new fares." },
+        single: {
+          cardApp: { adult: "2,75", child: "1,45", reduced: "2,10" },
+          contactless: "",
+          salespoint: { adult: "3,40", child: "1,70", reduced: "3,40" },
+          cash: { adult: "4,50", child: "2", reduced: "4,50" },
+        },
+        season: [
+          { d: "10", adult: "27,30", child: "14,20", reduced: "19,70" },
+          { d: "30", adult: "60", child: "30", reduced: "42" },
+          { d: "90", adult: "161", child: "80,50", reduced: "112,70" },
+          { d: "365", adult: "560", child: "280", reduced: "390" },
+        ],
+        day: [
+          { d: "1", adult: "8,70", child: "8,70" },
+          { d: "2", adult: "12", child: "12" },
+          { d: "3", adult: "15,30", child: "15,30" },
+          { d: "4", adult: "18,60", child: "18,60" },
+          { d: "5", adult: "21,80", child: "21,80" },
+          { d: "6", adult: "25,10", child: "25,10" },
+          { d: "7", adult: "29", child: "29" },
+        ],
+        capDay: "8,70", capWeek: "",
+        i18n: {
+          flatBody: {
+            fi: "Sama lippu kelpaa Turussa, Kaarinassa, Raisiossa, Naantalissa, Liedossa, Ruskolla ja Paimiossa, eikä matkan pituus vaikuta hintaan. Alle 7-vuotiaat matkustavat maksutta maksavan matkustajan seurassa. Alennushinnat edellyttävät matkakorttia. Alennuksen saa asuinkunnasta riippumatta, kun alennusryhmän muut ehdot täyttyvät.",
+            sv: "Samma biljett gäller i Åbo, S:t Karins, Reso, Nådendal, Lundo, Rusko och Pemar, och resans längd påverkar inte priset. Barn under 7 år reser gratis i sällskap med en betalande passagerare. Rabattpriserna förutsätter resekort. Rabatten beviljas oberoende av hemkommun när rabattgruppens övriga villkor uppfylls.",
+            en: "The same ticket is valid in Turku, Kaarina, Raisio, Naantali, Lieto, Rusko and Paimio, and journey length does not affect the price. Children under 7 travel free with a paying passenger. Discount fares require a travel card. The discount is granted regardless of home municipality when the other conditions of the discount group are met." },
+          transfer: {
+            fi: "Kertalipulla ja arvokortilla on 2 tunnin vaihtoaika. Yölisää ja alennusryhmien päiväalennusta ei enää ole, joten hinta on sama kellonajasta riippumatta.",
+            sv: "Engångsbiljetten och värdekortet har 2 timmars bytestid. Nattillägget och rabattgruppernas dagrabatt har slopats, så priset är detsamma oberoende av tid på dygnet.",
+            en: "Single tickets and travel card value include a 2-hour transfer window. The night surcharge and the daytime discount for discount groups have been removed, so the price is the same at any time of day." },
+          caps: { fi: "Lähimaksun hintakatot: vuorokauden hintakatto ja 60 € / 30 päivää ilman rekisteröintiä. Useammasta matkasta ei veloiteta enempää.",
+            sv: "Närbetalningens pristak: ett dygnstak och 60 € / 30 dagar utan registrering. Fler resor debiteras inte utöver detta.",
+            en: "Contactless price caps: a daily cap and 60 € per 30 days, no registration needed. Additional journeys are not charged beyond this." },
+          seasonNote: {
+            fi: "Kampanja 4.1.–30.9.2027: 365 päivän kausilippu maksaa aikuiselle 480 €, nuorelle, opiskelijalle, seniorille ja vammaiselle 360 € ja lapselle 240 €. Kampanjahinnoittelu koskee 275–365 päivän kausilippuja.",
+            sv: "Kampanj 4.1–30.9.2027: periodbiljetten för 365 dagar kostar 480 € för vuxna, 360 € för unga, studerande, seniorer och handikappade och 240 € för barn. Kampanjpriserna gäller periodbiljetter på 275–365 dagar.",
+            en: "Campaign 4.1–30.9.2027: the 365-day season ticket costs 480 € for adults, 360 € for youth, students, seniors and disabled people, and 240 € for children. Campaign pricing applies to 275–365-day season tickets." },
+          sourceNote: {
+            fi: "Tiedot on koottu Fölin virallisesta hinnastosta (voimassa 4.1.2027 alkaen) ja tarkistettu {date}. Tämä on epävirallinen palvelu: varmista ajantasaiset hinnat ja ehdot osoitteesta foli.fi.",
+            sv: "Uppgifterna är sammanställda från Fölis officiella prislista (gäller från 4.1.2027) och kontrollerade {date}. Detta är en inofficiell tjänst: kontrollera aktuella priser och villkor på foli.fi.",
+            en: "This information is compiled from Föli's official price list (valid from 4 January 2027) and checked on {date}. This is an unofficial service: please confirm current prices and terms at foli.fi." },
+        },
+      },
     },
     // Käytävät mitattu 29.8.2026 talvidatasta: yhteinen pysäkkijakso molemmissa suunnissa
     // 6+6A 36/34, 5+5A 32/31, 9+9A 33/32 (vuorot/pv 111+110, 151+111, 93+88).
@@ -17010,11 +17068,14 @@ async function viewFares() {
       <div class="fare-wrap"><table class="fare">
         <thead><tr><th>${t("faresColMethod")}</th>${grp3}</tr></thead>
         <tbody>${singleRows(z)}</tbody></table></div>` + capsP(z)).join("");
+  // Kausilippujen huomautus (Turku: kampanjahinnat 4.1.-30.9.2027) taulukon alle; puuttuu -> ei mitään.
+  const seasonNote = ftx("seasonNote");
   const seasonSec = zones.some(z => z.season.length) ? `
       <h3>${t("faresSeasonTitle")}</h3>` + zones.map(z => (z.season.length ? zoneH(z) + `
       <div class="fare-wrap"><table class="fare">
         <thead><tr><th>${t("faresColDuration")}</th>${grp3}</tr></thead>
-        <tbody>${seasonRows(z)}</tbody></table></div>` : "")).join("") : "";
+        <tbody>${seasonRows(z)}</tbody></table></div>` : "")).join("") + (seasonNote ? `
+      <p class="muted">${seasonNote}</p>` : "") : "";
   const dayNote = ftx("dayNote");
   const daySec = zones.some(z => z.day.length) ? `
       <h3>${t("faresDayTitle")}</h3>` + zones.map(z => (z.day.length ? zoneH(z) + `
@@ -24671,7 +24732,7 @@ function vkFaresAtoms(zoneHtml = "") {
     { label: t("faresSingleTitle"), vals: zones.map(z => z.single?.contactless) },
     { label: t("vkDayTicket"), vals: zones.map(z => z.capDay) }]));
   add(table(ftx("methodSalespoint", "faresMethodSalespoint"), byGroup(z => z.single?.salespoint)));
-  const notes = [ftx("flatBody"), ftx("transfer"), has(f.cardFee) ? faresText(f, "cardFee", { n: f.cardFee }) : ""].filter(Boolean);
+  const notes = [ftx("flatBody"), ftx("transfer"), ftx("seasonNote"), has(f.cardFee) ? faresText(f, "cardFee", { n: f.cardFee }) : ""].filter(Boolean);
   for (const n of notes) add(`<p class="vk-fnote">${esc(n)}</p>`);
   return atoms;
 }
