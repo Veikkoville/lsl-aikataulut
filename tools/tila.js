@@ -247,12 +247,16 @@ function edellinenAjo(ajot) {
   return { conclusion: ed.conclusion, run_started_at: ed.run_started_at };
 }
 
+// GitHubin suodatin status=completed jättää vastauksesta pois tuoreita valmiita ajoja: 16.12.2026 tyonantajatukien vihreä ajo
+// klo 12.34 puuttui siitä vielä 30 minuuttia myöhemmin, ja tilalle tuli vanha punainen. Siksi valmiit ajot poimitaan täällä.
+const valmiit = d => (d.workflow_runs || []).filter(a => a.status === "completed");
+
 // Datavahdin viimeisimmät valmiit ajot masterissa. Yksityinen repo vastaa 404, jos token ei näe sitä: silloin null.
 async function haeDatavahti(repo) {
   const token = (process.env.DATAVAHTI_TOKEN || "").trim() || process.env.GH_TOKEN;
   try {
-    const d = await github("/actions/workflows/datavahti.yml/runs?status=completed&branch=master&per_page=10&exclude_pull_requests=true", repo, token);
-    const ajot = d.workflow_runs || [];
+    const d = await github("/actions/workflows/datavahti.yml/runs?branch=master&per_page=20&exclude_pull_requests=true", repo, token);
+    const ajot = valmiit(d);
     return ajot.length
       ? { conclusion: ajot[0].conclusion, run_started_at: ajot[0].run_started_at, edellinen: edellinenAjo(ajot) }
       : { puuttuu: true };
@@ -264,8 +268,8 @@ async function haeDatavahti(repo) {
 
 async function haeSmoke() {
   try {
-    const d = await github("/actions/workflows/prod-smoke.yml/runs?status=completed&per_page=1&exclude_pull_requests=true");
-    const run = d.workflow_runs && d.workflow_runs[0];
+    const d = await github("/actions/workflows/prod-smoke.yml/runs?per_page=10&exclude_pull_requests=true");
+    const run = valmiit(d)[0];
     if (!run) return { smoke: null, issuet: [] };
     const issuet = (await github("/issues?state=open&per_page=100"))
       .filter(i => !i.pull_request && /^smoke:/i.test(i.title));

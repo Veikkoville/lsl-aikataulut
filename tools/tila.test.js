@@ -20,13 +20,13 @@ test("sivun puuttuva mittaus ei ole koskaan toimii", () => {
 });
 
 test("reittari: sivu vastaa ja smoke läpi", () => {
-  const t = reittarinTila(REITTARI, OK, { conclusion: "success", run_started_at: "2026-10-05T11:01:57Z" }, []);
+  const t = reittarinTila(REITTARI, OK, { status: "completed", conclusion: "success", run_started_at: "2026-10-05T11:01:57Z" }, []);
   assert.strictEqual(t.tila, "toimii");
   assert.match(t.kuvaus, /5\.10\.2026 klo 14\.01 meni läpi/);
 });
 
 test("reittari: punainen smoke ilman triagen issueta (kuorma) ei ole häiriö", () => {
-  const smoke = { conclusion: "failure", run_started_at: "2026-10-05T11:00:00Z" };
+  const smoke = { status: "completed", conclusion: "failure", run_started_at: "2026-10-05T11:00:00Z" };
   const vanha = [{ created_at: "2026-09-27T10:52:57Z" }]; // pitkään auki ollut, vanhempi kuin ajo
   const t = reittarinTila(REITTARI, OK, smoke, vanha);
   assert.strictEqual(t.tila, "toimii");
@@ -34,7 +34,7 @@ test("reittari: punainen smoke ilman triagen issueta (kuorma) ei ole häiriö", 
 });
 
 test("reittari: punainen smoke ja triagen uusi issue on häiriö", () => {
-  const smoke = { conclusion: "failure", run_started_at: "2026-10-05T11:00:00Z" };
+  const smoke = { status: "completed", conclusion: "failure", run_started_at: "2026-10-05T11:00:00Z" };
   const t = reittarinTila(REITTARI, OK, smoke, [{ created_at: "2026-10-05T11:40:00Z" }]);
   assert.strictEqual(t.tila, "hairio");
 });
@@ -188,28 +188,35 @@ test("datavahti: GitHubin vastaus luetaan oikein (404 = ei näkyvyyttä, tyhjä 
     const virhe = console.error;
     console.error = () => {};
     try { assert.strictEqual(await haeDatavahti("Veikkoville/uimavesi"), null); } finally { console.error = virhe; }
-    assert.match(kutsut[0].url, /\/repos\/Veikkoville\/uimavesi\/actions\/workflows\/datavahti\.yml\/runs\?status=completed&branch=master&per_page=10&/);
+    assert.match(kutsut[0].url, /\/repos\/Veikkoville\/uimavesi\/actions\/workflows\/datavahti\.yml\/runs\?branch=master&per_page=20&/);
+    assert.ok(!/status=/.test(kutsut[0].url), "status-suodatin jättää tuoreita ajoja pois (16.12.2026)");
     assert.strictEqual(kutsut[0].auth, "Bearer oma", "ilman lukutokenia käytetään GITHUB_TOKENia");
     process.env.DATAVAHTI_TOKEN = "luku";
     global.fetch = vastaa(200, { total_count: 0, workflow_runs: [] });
     assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), { puuttuu: true });
     assert.strictEqual(kutsut[1].auth, "Bearer luku");
-    global.fetch = vastaa(200, { workflow_runs: [{ conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z", html_url: "https://github.com/x" }] });
+    global.fetch = vastaa(200, { workflow_runs: [{ status: "completed", conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z", html_url: "https://github.com/x" }] });
     assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), { conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z", edellinen: null });
     global.fetch = vastaa(200, { workflow_runs: [
-      { conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z" },
-      { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
+      { status: "completed", conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z" },
+      { status: "completed", conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
     ] });
     assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), {
       conclusion: "failure", run_started_at: "2026-10-06T09:41:00Z",
       edellinen: { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
     });
+    // Käynnissä oleva ajo ohitetaan (valmiit poimitaan vastauksesta, ei status-suodattimella).
+    global.fetch = vastaa(200, { workflow_runs: [
+      { status: "in_progress", conclusion: null, run_started_at: "2026-10-06T10:00:00Z" },
+      { status: "completed", conclusion: "success", run_started_at: "2026-10-06T09:41:00Z" },
+    ] });
+    assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), { conclusion: "success", run_started_at: "2026-10-06T09:41:00Z", edellinen: null });
     // Saman yön varakopioajo ja käsin käynnistetty uusinta ohitetaan, ja keskeytynyt ajo ohitetaan.
     global.fetch = vastaa(200, { workflow_runs: [
-      { conclusion: "failure", run_started_at: "2026-10-06T00:47:00Z" },
-      { conclusion: "failure", run_started_at: "2026-10-06T00:23:00Z" },
-      { conclusion: "cancelled", run_started_at: "2026-10-05T12:00:00Z" },
-      { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
+      { status: "completed", conclusion: "failure", run_started_at: "2026-10-06T00:47:00Z" },
+      { status: "completed", conclusion: "failure", run_started_at: "2026-10-06T00:23:00Z" },
+      { status: "completed", conclusion: "cancelled", run_started_at: "2026-10-05T12:00:00Z" },
+      { status: "completed", conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" },
     ] });
     assert.deepStrictEqual((await haeDatavahti("Veikkoville/uimavesi")).edellinen, { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z" });
   } finally {
