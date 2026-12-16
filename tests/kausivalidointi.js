@@ -20,6 +20,9 @@
 //  5) Hinnaston tarkistuspäivä (CONFIG.fares.checked, hinnastoTulos): WARN yli 180 vrk
 //     ja vuodenvaihteessa tarkistamattomana, FAIL yli 365 vrk. Ei verkkokutsuja. Tuleva
 //     hinnasto (fares.next) katsotaan tuotteen faresInEffect-funktiolla ajopäivän mukaan.
+//  6) Käsin tarkistetun poikkeuslistan tuoreus (CONFIG.exceptions, poikkeusTulos): WARN kun
+//     tarkistuspäivä ei jäsenny, lähellä oleva pyhä on tarkistamatta yli 60 vrk tai lista loppuu
+//     alle 45 vrk:n päästä. Ei verkkokutsuja, ei FAILia.
 //
 // Kiintiökuri (opit 10.–11.8.): kyselyt ovat kevyitä GraphQL-kutsuja (ei
 // sivulatauksia), kaupunkien välissä tauko, ja ajastus eri päivälle/ajalle kuin
@@ -190,6 +193,35 @@ function hinnastoTulos(checked, tanaan, voimaan) {
     return { level: "WARN", paivia, syy: `vuodenvaihde: hinnat tarkistamatta (tarkistettu ${s})` };
   return { level: "PASS", paivia, syy: `hinnat tarkistettu ${s} (${paivia} vrk sitten)` };
 }
+// Käsin tarkistetun poikkeuslistan tuoreus (CONFIG.exceptions: {checked, days:[{from, to?, name}]}). Kun lista on,
+// pyhäkooste ja #/poikkeukset käyttävät vain sitä eivätkä laske pyhää feedistä, joten vanhentunut tai loppunut
+// lista jää hiljaa väärään. Ei verkkokutsuja, ei FAILia. tanaan on Date. Palauttaa { level, syyt: [..] }.
+// WARN: checked ei jäsenny (muodot "4.10.2026" ja "2026-09-23"); listan päivä (from) on 0-30 vrk:n päässä ja checked
+// yli 60 vrk vanha; listan viimeinen päivä (to tai from) on alle 45 vrk:n päässä tai mennyt. Muuten PASS.
+function poikkeusTulos(exceptions, tanaan) {
+  const days = (exceptions && exceptions.days) || [];
+  const s = String(exceptions && exceptions.checked || "").trim();
+  const utc = (y, mo, d) => { const t = new Date(Date.UTC(y, mo - 1, d)); return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? t : null; };
+  let m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/), c = null;
+  if (m) c = utc(+m[3], +m[2], +m[1]);
+  else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) c = utc(+m[1], +m[2], +m[3]);
+  const isoDay = v => { const k = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return k ? utc(+k[1], +k[2], +k[3]) : null; };
+  const t = new Date(Date.UTC(tanaan.getFullYear(), tanaan.getMonth(), tanaan.getDate()));
+  const vrk = (a, b) => Math.round((a - b) / 86400000);
+  const syyt = [];
+  if (!c) syyt.push(`poikkeuslistan tarkistuspäivä "${s}" ei jäsenny`);
+  const alut = days.map(d => ({ d: isoDay(d.from), name: d.name })).filter(x => x.d);
+  const lahin = alut.filter(x => vrk(x.d, t) >= 0 && vrk(x.d, t) <= 30).sort((a, b) => a.d - b.d)[0];
+  if (c && lahin && vrk(t, c) > 60)
+    syyt.push(`poikkeuslista tarkistamatta ennen ${lahin.name} (tarkistettu ${s})`);
+  const loput = days.map(d => isoDay(d.to) || isoDay(d.from)).filter(Boolean);
+  if (loput.length) {
+    const viimeinen = new Date(Math.max(...loput));
+    if (vrk(viimeinen, t) < 45)
+      syyt.push(`poikkeuslista loppuu ${viimeinen.toISOString().slice(0, 10)}: pyhiä ei lasketa feedistä`);
+  }
+  return { level: syyt.length ? "WARN" : "PASS", syyt };
+}
 
 // Viikkoikkuna (30.9.2026): osa presettien linjoista ajaa vain osan viikkoa (Lappeenrannan 12 on pe- ja
 // la-iltojen linja), joten yksi tarkistuspäivä antoi väärän FAILin. Jos päivän vuorot ovat 0, katsotaan
@@ -223,6 +255,12 @@ async function runCity(key, cfg, feedsByRouter, baseline, dNear, dFar) {
     const f = cfg.fares.next ? extractFaresInEffect()(cfg.fares, ymd) : cfg.fares;
     const h = hinnastoTulos(f.checked, nyt, cfg.fares.next && cfg.fares.next.from);
     log(h.level, key, "hinnasto", h.syy);
+  }
+  // 6) käsin tarkistetun poikkeuslistan tuoreus (ei verkkokutsuja)
+  if (cfg.exceptions && (cfg.exceptions.days || []).length) {
+    const p = poikkeusTulos(cfg.exceptions, new Date());
+    if (p.level === "PASS") log("PASS", key, "poikkeuslista", `tarkistettu ${cfg.exceptions.checked}, lista kattaa tulevat pyhät`);
+    else for (const syy of p.syyt) log("WARN", key, "poikkeuslista", syy);
   }
   const feed = feeds.find(f => cfg.feedMatch.test(f));
   if (!feed) { log("FAIL", key, "feed", `feedMatch ei osu yhteenkään feediin (router ${router}, ${feeds.length} feediä)`); return; }
@@ -427,4 +465,4 @@ if (require.main === module) (async () => {
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error("kausivalidointi kaatui: " + e.message); process.exit(2); });
 
-module.exports = { classify, pulssiTulos, hinnastoTulos, extractConfigs, extractFaresInEffect, areaRouteIds, tripServiceId };   // extractConfigs: myös tests/datavahti.js
+module.exports = { classify, pulssiTulos, hinnastoTulos, poikkeusTulos, extractConfigs, extractFaresInEffect, areaRouteIds, tripServiceId };   // extractConfigs: myös tests/datavahti.js

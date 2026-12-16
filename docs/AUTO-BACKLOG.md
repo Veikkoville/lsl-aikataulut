@@ -652,7 +652,7 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       Pisteet: arvo 3/3 · kiire 3/3 · työ S · myynti 1/3 · uutuus 1/2 = 11
       Mittari: smoke-tarkistus (pysäkkisivun pyhä- ja lomarivi koukuilla) vihreä CI:ssä; käsin: joulupäivää edeltävällä viikolla
       Lahden pysäkkisivulla on pyhärivi · tarkistus 2026-12-26 (PR, 2026-11-28; kärkivuoro)
-- [ ] tests/kausivalidointi.js: uusi tarkistus 6, käsin tarkistetun poikkeuslistan tuoreus. Kahdella CONFIGS-kaupungilla on oma
+- [x] (PR, 2026-12-16) tests/kausivalidointi.js: uusi tarkistus 6, käsin tarkistetun poikkeuslistan tuoreus. Kahdella CONFIGS-kaupungilla on oma
       `CONFIG.exceptions`-lista (`checked` 2026-09-23 ja 2026-09-25, viimeinen päivä 2027-05-06), ja silloin pyhäkooste
       (`fillPyhaNotice` rivi noin 9468) ja `#/poikkeukset` (rivi noin 16638) käyttävät vain listaa eivätkä laske pyhää feedistä.
       Mikään ajo ei kerro, kun lähellä olevaa pyhää ei ole tarkistettu uudelleen tai kun lista loppuu: 14.12.2026 toisen kaupungin
