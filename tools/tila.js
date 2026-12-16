@@ -10,7 +10,8 @@
 //
 // Datavahdin palvelut (10.10.2026): viidellä palvelulla demo esitellään pyynnöstä, joten julkista sivua ei
 // ole. Niiden tila tulee tuoterepon päivittäisen datavahdin (.github/workflows/datavahti.yml) viimeisimmästä
-// ajosta: datavahti tarkistaa demon ja sen ulkoiset lähteet. Repot ovat yksityisiä, eikä tämän repon
+// ajoista: datavahti tarkistaa demon ja sen omat tiedot. Kunnan sivun muutos, ulkoinen linkki tai lähteen
+// ohimenevä katko ei punasta ajoa (16.12.2026), vaan siitä tulee tarkistettava rivi ylläpidolle. Repot ovat yksityisiä, eikä tämän repon
 // GITHUB_TOKEN näe niitä (token rajautuu omaan repoonsa). Lukemiseen tarvitaan secret TILA_LUKU_TOKEN
 // (fine-grained, vain Actions: read ja Metadata: read datavahtien repoihin), jonka tila.yml välittää
 // ympäristömuuttujana DATAVAHTI_TOKEN. Ilman sitä tila on ei_tietoa. Kun demo julkaistaan, palvelulle
@@ -21,6 +22,8 @@ const fs = require("fs");
 
 const SYKE_RAJA_H = 36;        // sama raja kuin kuulutusvahdin workerin valvonnassa (wrangler.toml)
 const DATAVAHTI_RAJA_H = 50;   // datavahti ajaa kerran vuorokaudessa; GitHubin ajastus voi myöhästyä tunteja
+const DATAVAHTI_VALI_H = 6;    // edellinen ajo on vähintään näin paljon vanhempi: saman yön ajastin- ja varakopioajo tai käsin
+                               // käynnistetyt uusinnat eivät ole kaksi peräkkäistä ajoa (16.12.2026)
 const VANHENEE_TUNTIA = 12;    // sivu näyttää tätä vanhemman tiedoston vanhentuneena (GitHubin ajastus voi viivästyä)
 const TAPAHTUMIA_ENINTAAN = 10;
 const TAPAHTUMA_IKA_PV = 90;
@@ -60,8 +63,10 @@ const PALVELUT = [
   { id: "elinvoimapaketti", nimi: "Savikurki Elinvoimapaketti", url: null, datavahti: "Veikkoville/elinvoimapaketti" },
 ];
 
-// tarkistettavana (16.12.2026, Ville): datavahdin punainen ajo kertoo muutoksesta demossa tai sen ulkoisessa lähteessä, esimerkiksi kunnan
-// sivulla, ei siitä, että palvelu olisi rikki. Häiriö jää tilanteisiin, joissa sivu ei vastaa tai valvonta löytää palvelusta vian.
+// Datavahti (16.12.2026, Ville: "meidän sivut ilmoittaa julkisesti, että joku ei toimi, vaikka se toimiikin"): punainen ajo tarkoittaa
+// nyt vikaa demossa tai sen omissa tiedoissa, koska ulkoiset muutokset eivät enää punasta ajoa. Yksi punainen ajo voi silti olla
+// ohimenevä, joten häiriö kirjataan vasta, kun kaksi peräkkäistä ajoa on punaisia. Tilaa tarkistettavana ei enää tuoteta. Se jää
+// tähän, jotta edellisen tiedoston tarkistettavana-tila tulkitaan tapahtumissa oikein.
 const TILATEKSTI = { toimii: "toimii", tarkistettavana: "tarkistettavana", hairio: "häiriö", ei_tietoa: "ei tietoa" };
 
 function aika(iso) {
@@ -114,9 +119,13 @@ function luvatTila(p, sivu, syke, nyt) {
   return { tila: "toimii", kuvaus: perus.kuvaus + " Aineisto haettu viimeksi " + aika(syke) + "." };
 }
 
-// ajo = datavahdin viimeisin valmis ajo { conclusion, run_started_at }, { puuttuu: true } (ei vielä ajoja)
-// tai null (ei saatu luettua, esimerkiksi ilman lukutokenia). sivu = julkisen sivun mittaus, jos palvelulla on url.
+// ajo = datavahdin viimeisin valmis ajo { conclusion, run_started_at, edellinen }, { puuttuu: true } (ei vielä ajoja)
+// tai null (ei saatu luettua, esimerkiksi ilman lukutokenia). edellinen = sitä edeltävä valmis ajo { conclusion, run_started_at }
+// tai null. sivu = julkisen sivun mittaus, jos palvelulla on url.
 // Ilman julkista sivua datavahti on ainoa mittaus: lukematon, puuttuva tai vanha ajo on ei_tietoa.
+// Häiriö vain, kun kaksi peräkkäistä ajoa on punaisia. Yksi punainen ajo vihreän jälkeen on toimii, ja kuvaus kertoo sen.
+const punainen = ajo => !!ajo && (ajo.conclusion === "failure" || ajo.conclusion === "timed_out");
+
 function datavahtiTila(p, sivu, ajo, nyt) {
   let perus = null;
   if (p.url) {
@@ -131,9 +140,16 @@ function datavahtiTila(p, sivu, ajo, nyt) {
   const ika = (nyt.getTime() - new Date(ajo.run_started_at).getTime()) / 3600000;
   if (!(ika >= -1)) return mittaamaton("Datavahdin ajon aikaleima on virheellinen.");
   if (ika > DATAVAHTI_RAJA_H) return mittaamaton("Datavahti ajoi viimeksi " + milloin + ", yli " + DATAVAHTI_RAJA_H + " tuntia sitten.");
-  if (ajo.conclusion === "success") return { tila: "toimii", kuvaus: alku + "Datavahti " + milloin + ": demo ja sen ulkoiset lähteet olivat kunnossa." };
-  if (ajo.conclusion === "failure" || ajo.conclusion === "timed_out") {
-    return { tila: "tarkistettavana", kuvaus: alku + "Datavahti " + milloin + " huomasi muutoksen demossa tai sen ulkoisessa lähteessä. Asia tarkistetaan." };
+  if (ajo.conclusion === "success") return { tila: "toimii", kuvaus: alku + "Datavahti " + milloin + ": demo toimi." };
+  if (punainen(ajo)) {
+    const ed = ajo.edellinen;
+    if (ed && punainen(ed)) {
+      return { tila: "hairio", kuvaus: alku + "Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi " + milloin + "), ja korjaus on kesken." };
+    }
+    if (ed && ed.conclusion === "success") {
+      return { tila: "toimii", kuvaus: alku + "Datavahti " + aika(ed.run_started_at) + ": demo toimi. Uusin ajo " + milloin + " ei mennyt läpi. Häiriö kirjataan, jos sama toistuu seuraavassa ajossa." };
+    }
+    return mittaamaton("Datavahti " + milloin + " ei mennyt läpi, eikä sitä edeltävää onnistunutta ajoa ole.");
   }
   return mittaamaton("Viimeisin datavahti " + milloin + " keskeytyi.");
 }
@@ -148,7 +164,6 @@ function kokoa(edellinen, palvelut, nyt) {
     const ennen = vanhat.get(p.id);
     if (!ennen || ennen === p.tila) continue;
     let teksti = p.nimi + ": " + TILATEKSTI[p.tila] + " (aiemmin " + TILATEKSTI[ennen] + ").";
-    if (ennen === "tarkistettavana" && p.tila === "toimii") teksti = p.nimi + ": tarkistettu, toimii.";
     if (p.tila === "hairio" || p.tila === "tarkistettavana") teksti += " " + p.kuvaus;
     uudet.push({ aika: iso, palvelu: p.id, teksti });
   }
@@ -219,13 +234,32 @@ async function github(polku, repo = process.env.GITHUB_REPOSITORY, token = proce
   return res.json();
 }
 
-// Datavahdin viimeisin valmis ajo masterissa. Yksityinen repo vastaa 404, jos token ei näe sitä: silloin null.
+// Edellinen ajo: uusin valmis ajo, joka alkoi vähintään DATAVAHTI_VALI_H ja enintään DATAVAHTI_RAJA_H tuntia ennen viimeisintä.
+// Keskeytynyt ajo ohitetaan. Ilman sellaista edellinen on null (punainen ajo jää silloin mittaamattomaksi).
+function edellinenAjo(ajot) {
+  const [uusin, ...vanhemmat] = ajot;
+  const t0 = new Date(uusin.run_started_at).getTime();
+  const ed = vanhemmat.find(a => {
+    const ero = (t0 - new Date(a.run_started_at).getTime()) / 3600000;
+    return a.conclusion !== "cancelled" && ero >= DATAVAHTI_VALI_H;
+  });
+  if (!ed || (t0 - new Date(ed.run_started_at).getTime()) / 3600000 > DATAVAHTI_RAJA_H) return null;
+  return { conclusion: ed.conclusion, run_started_at: ed.run_started_at };
+}
+
+// GitHubin suodatin status=completed jättää vastauksesta pois tuoreita valmiita ajoja: 16.12.2026 tyonantajatukien vihreä ajo
+// klo 12.34 puuttui siitä vielä 30 minuuttia myöhemmin, ja tilalle tuli vanha punainen. Siksi valmiit ajot poimitaan täällä.
+const valmiit = d => (d.workflow_runs || []).filter(a => a.status === "completed");
+
+// Datavahdin viimeisimmät valmiit ajot masterissa. Yksityinen repo vastaa 404, jos token ei näe sitä: silloin null.
 async function haeDatavahti(repo) {
   const token = (process.env.DATAVAHTI_TOKEN || "").trim() || process.env.GH_TOKEN;
   try {
-    const d = await github("/actions/workflows/datavahti.yml/runs?status=completed&branch=master&per_page=1&exclude_pull_requests=true", repo, token);
-    const run = d.workflow_runs && d.workflow_runs[0];
-    return run ? { conclusion: run.conclusion, run_started_at: run.run_started_at } : { puuttuu: true };
+    const d = await github("/actions/workflows/datavahti.yml/runs?branch=master&per_page=20&exclude_pull_requests=true", repo, token);
+    const ajot = valmiit(d);
+    return ajot.length
+      ? { conclusion: ajot[0].conclusion, run_started_at: ajot[0].run_started_at, edellinen: edellinenAjo(ajot) }
+      : { puuttuu: true };
   } catch (e) {
     console.error("datavahti: " + e.message + (/HTTP 404/.test(e.message) ? " (token ei näe repoa: TILA_LUKU_TOKEN puuttuu tai ei kata sitä)" : ""));
     return null;
@@ -234,8 +268,8 @@ async function haeDatavahti(repo) {
 
 async function haeSmoke() {
   try {
-    const d = await github("/actions/workflows/prod-smoke.yml/runs?status=completed&per_page=1&exclude_pull_requests=true");
-    const run = d.workflow_runs && d.workflow_runs[0];
+    const d = await github("/actions/workflows/prod-smoke.yml/runs?per_page=10&exclude_pull_requests=true");
+    const run = valmiit(d)[0];
     if (!run) return { smoke: null, issuet: [] };
     const issuet = (await github("/issues?state=open&per_page=100"))
       .filter(i => !i.pull_request && /^smoke:/i.test(i.title));
@@ -276,7 +310,7 @@ async function main() {
   for (const t of tiedosto.tapahtumat.filter(t => t.aika === tiedosto.paivitetty)) console.log("TAPAHTUMA " + t.teksti);
 }
 
-module.exports = { PALVELUT, SYKE_RAJA_H, DATAVAHTI_RAJA_H, sivunTila, reittarinTila, luvatTila, datavahtiTila, haeDatavahti, kokoa, tarkistaSivu };
+module.exports = { PALVELUT, SYKE_RAJA_H, DATAVAHTI_RAJA_H, DATAVAHTI_VALI_H, edellinenAjo, sivunTila, reittarinTila, luvatTila, datavahtiTila, haeDatavahti, kokoa, tarkistaSivu };
 
 if (require.main === module) {
   main().catch(e => { console.error(e); process.exit(1); });
