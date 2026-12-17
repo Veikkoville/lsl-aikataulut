@@ -700,7 +700,7 @@
   body.monitor-mode main { max-width: none; padding: 0; }
   .monitor { min-height: 100vh; display: flex; flex-direction: column;
     padding: clamp(0.8rem, 2.5vw, 2rem); box-sizing: border-box; }
-  .m-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  .m-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 1rem;
     border-bottom: 3px solid var(--blue); padding-bottom: 0.5rem; margin-bottom: 0.4rem; }
   .m-title { font-size: clamp(1.4rem, 4.5vw, 3rem); font-weight: var(--wmed); line-height: 1.1; }
   .m-code { color: var(--muted); font-weight: var(--wmed); font-size: 0.6em; }
@@ -713,7 +713,7 @@
     padding: clamp(0.3rem, 1.2vw, 0.7rem) 0.4rem; border-bottom: 1px solid var(--border); }
   .m-line { width: 1%; white-space: nowrap; }
   .monitor .badge { font-size: clamp(1.1rem, 3.4vw, 2.3rem); padding: 0.1em 0.45em; }
-  .m-dest { overflow: hidden; text-overflow: ellipsis; }
+  .m-dest { overflow: hidden; text-overflow: ellipsis; width: 100%; max-width: 0; } /* max-width 0: sarake kutistuu ellipsiin eikä leventä taulua 320 px:ssä; width 100%: leveällä ruudulla kohde saa vapaan tilan kuten ennen */
   td.m-when, .m-table thead th.m-when { text-align: right; }
   td.m-when { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--wmed); }
   .m-table tbody tr[hidden] { display: none; }
@@ -1248,7 +1248,8 @@
   .poster-measure { position: absolute; left: -9999px; top: 0; width: 196mm; visibility: hidden;
     display: block; font-size: 16px; }
   .poster-measure .print-only { display: block; }
-  .dtopt { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+  .dtopt { display: inline-flex; align-items: center; flex-wrap: wrap; max-width: 100%; gap: 0.35rem; cursor: pointer; }
+  .dtopt select { max-width: 100%; }
   .dtopt input { width: 1.3rem; height: 1.3rem; }
   /* Kokoa-painike pysyy näkyvissä pitkää linjalistaa selatessa */
   .buildbar {
@@ -1272,10 +1273,10 @@
   details.alert.sev-SEVERE { border-color: var(--sev-severe); border-color: color-mix(in srgb, var(--sev-severe) 45%, var(--card)); }
   details.alert.sev-WARNING { border-color: var(--sev-warning); border-color: color-mix(in srgb, var(--sev-warning) 45%, var(--card)); }
   ul.ex-list { list-style: none; padding: 0; margin: 0.6rem 0 0; }
-  li.ex-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--border); }
+  li.ex-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--border); }
   li.ex-row:first-child { border-top: none; }
   .ex-date { flex: 0 0 auto; min-width: 8.5rem; }
-  .ex-name { flex: 1 1 auto; font-weight: var(--wmed); }
+  .ex-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: var(--wmed); }
   .ex-tag { flex: 0 0 auto; font-size: 0.78rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--sev-warning); color: #1a1200; white-space: nowrap; }
   .ex-tag.ex-eve { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
   p.co2 { margin: 0.3rem 0 0.1rem; font-size: 0.88rem; color: #1e7d3a; }

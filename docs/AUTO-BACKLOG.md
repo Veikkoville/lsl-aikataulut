@@ -365,6 +365,19 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       Mittari: monitorin avaukset (view-tapahtuma monitori, admin-tilasto) ja prod-smoke monitori vihreä viikkoajossa
       · tarkistus 2027-01-11
       Oikea data: Lahden kahdella pysäkillä (Kansanopisto E 103614, Männiköntie L 88988) banneri vastaa feedin häiriöitä. (PR, 2026-12-03; kärkivuoro, vaihe 1)
+- [x] index.html + tests/smoke.test.js: saavutettavuus, kapea näyttö kaikissa näkymissä, vaihe 1 (kärkivuoro 2026-12-17,
+      teema 5). Mittaus oikealla Lahden datalla 320 px + suurin tekstikoko: vaakavuoto poikkeukset (scrollWidth 563),
+      monitori (363) ja tulostekeskus (467); korjattu CSS:llä, smoke-tarkistus lisätty. Muut 10 näkymää olivat jo 320.
+      Pisteet: arvo 3/3 · kiire 1/3 · työ S · myynti 1/3 · uutuus 1/2 = 8
+      Mittari: smoke-tarkistus (3 näkymää, scrollWidth <= 320) vihreä CI:ssä · tarkistus 2027-01-16 (PR, 2026-12-17; kärkivuoro, vaihe 1)
+- [ ] index.html + tests/smoke.test.js: saavutettavuus, kapea näyttö, vaihe 2: mittaa 320 px + suurin tekstikoko myös
+      kaksikielisessä kaupungissa (ruotsinkieliset pitkät sanat), kuntalaistilassa ja tummalla teemalla, sekä loput
+      reitit (`#/kaupunki/*`, vihko, tiskin pysäkkikortti, reittihaun tulokset). Korjaa vuodot CSS:llä ja laajenna
+      smoke-tarkistusta. Todennus: smoke vihreä; mittaus mittaa.cjs:llä ennen ja jälkeen PR:n runkoon.
+      (kärkivuoro 2026-12-17, vaihe 1:n jatko, lähde: teema 5)
+      Pisteet: arvo 3/3 · kiire 1/3 · työ M · myynti 1/3 · uutuus 1/2 = 7
+      Mittari: smoke-tarkistus (jokainen mitattu näkymä scrollWidth <= 320) vihreä CI:ssä · tarkistus 2027-01-16
+      Oikea data: Lahti ja kaksikielinen kaupunki tuotantodatalla, jokainen reitti 320 px: scrollWidth <= 320.
 - [ ] index.html: kuntalaisen etusivu aloittaa vastauksesta. Mobiilissa (360 px) pysäkkihaku ja lähimmät lähdöt
       ensimmäiseen ruutuun (nyt 980 ja 907 px), A->B toiseksi; yläpalkki enintään 12 % ruudun korkeudesta (nyt 20 %):
       kieli, tekstikoko ja kontrasti yhden valikkonapin taakse, yksinäinen "Etusivu"-välilehti pois kuntalaistilassa.
