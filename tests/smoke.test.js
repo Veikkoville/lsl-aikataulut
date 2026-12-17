@@ -4055,11 +4055,13 @@ async function a11yPerus(page) {
   }
 
   // Kapea näyttö (WCAG 1.4.10) näkymissä, joissa vuoto mitattiin 17.12.2026: poikkeukset 563 px, monitori 363 px ja
-  // tulostekeskus 467 px 320 px:n ruudulla suurimmalla tekstikoolla. Rakenne: ei vaakavieritystä.
+  // tulostekeskus 467 px 320 px:n ruudulla suurimmalla tekstikoolla. Rakenne: ei vaakavieritystä. Joensuun poikkeukset
+  // (pitkä .ex-tag-teksti, 552 px 390 px:n ruudulla) ja Lappeenrannan (aikaväli, 469 px) 17.12.2026 mukana; cityKey luetaan
+  // osoitteesta, joten Lahti palaa.
   await page.setViewport({ width: 320, height: 700 });
   await page.evaluate(() => { localStorage.setItem("textSize", "larger"); });
   const kapeaLeveys = [];
-  for (const r of ["#/poikkeukset", "#/monitori/Lahti:103614", "#/tulosteet"]) {
+  for (const r of ["#/poikkeukset", "?city=joensuu#/poikkeukset", "?city=lappeenranta#/poikkeukset", "#/monitori/Lahti:103614", "#/tulosteet"]) {
     await page.goto(BASE + "/" + r, { waitUntil: "networkidle2" });
     await page.reload({ waitUntil: "networkidle2" });
     await sleep(800);
@@ -4069,7 +4071,7 @@ async function a11yPerus(page) {
   await page.evaluate(() => { localStorage.removeItem("textSize"); });
   await page.setViewport({ width: 800, height: 600 });
   kapeaLeveys.every(k => k.sisalto && k.sw <= k.iw)
-    ? ok("kapea näyttö: poikkeukset, monitori ja tulostekeskus 320 px + suurin tekstikoko ilman vaakavieritystä")
+    ? ok("kapea näyttö: poikkeukset (Lahti, Joensuu ja Lappeenranta), monitori ja tulostekeskus 320 px + suurin tekstikoko ilman vaakavieritystä")
     : fail("kapea näyttö: vaakavieritys: " + JSON.stringify(kapeaLeveys));
   await page.goto(BASE + "/#/poikkeukset", { waitUntil: "networkidle2" });
 
