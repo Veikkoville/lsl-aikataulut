@@ -713,7 +713,7 @@
     padding: clamp(0.3rem, 1.2vw, 0.7rem) 0.4rem; border-bottom: 1px solid var(--border); }
   .m-line { width: 1%; white-space: nowrap; }
   .monitor .badge { font-size: clamp(1.1rem, 3.4vw, 2.3rem); padding: 0.1em 0.45em; }
-  .m-dest { overflow: hidden; text-overflow: ellipsis; max-width: 0; } /* max-width 0: sarake kutistuu ellipsiin eikä leventä taulua 320 px:ssä */
+  .m-dest { overflow: hidden; text-overflow: ellipsis; width: 100%; max-width: 0; } /* max-width 0: sarake kutistuu ellipsiin eikä leventä taulua 320 px:ssä; width 100%: leveällä ruudulla kohde saa vapaan tilan kuten ennen */
   td.m-when, .m-table thead th.m-when { text-align: right; }
   td.m-when { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--wmed); }
   .m-table tbody tr[hidden] { display: none; }
