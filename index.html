@@ -1275,9 +1275,9 @@
   ul.ex-list { list-style: none; padding: 0; margin: 0.6rem 0 0; }
   li.ex-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--border); }
   li.ex-row:first-child { border-top: none; }
-  .ex-date { flex: 0 0 auto; min-width: 8.5rem; }
+  .ex-date { flex: 0 0 auto; min-width: 8.5rem; max-width: 100%; } /* aikaväli rivittyy kapealla ruudulla (Lappeenranta 320 px 17.12.2026) */
   .ex-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: var(--wmed); }
-  .ex-tag { flex: 0 0 auto; font-size: 0.78rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--sev-warning); color: #1a1200; white-space: nowrap; }
+  .ex-tag { flex: 0 0 auto; max-width: 100%; font-size: 0.78rem; padding: 0.15rem 0.5rem; border-radius: 0.9rem; background: var(--sev-warning); color: #1a1200; overflow-wrap: anywhere; } /* rivittyy vain, jos teksti ei mahdu riville (Joensuun jouluaatto 552 px 390 px:n ruudulla 17.12.2026); 0.9rem pyöristää yksirivisen kuten ennen */
   .ex-tag.ex-eve { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
   p.co2 { margin: 0.3rem 0 0.1rem; font-size: 0.88rem; color: #1e7d3a; }
   html[data-theme="dark"] p.co2 { color: #5fd07f; }
@@ -4215,20 +4215,24 @@ const CONFIGS = {
       "214": [0, 5], "215": [1, 5], "400": [2, 5], "401": [3, 5], "420": [4, 5], "425": [5, 5],
       "440": [0, 4], "460": [1, 4], "465": [4, 4], "480": [5, 4], "490": [4, 5], "500": [0, 5], "540": [3, 5],
     },
+    // 17.12.2026 jojo.joensuu.fi "Poikkeuksia ajopäivissä" luettu uudelleen: 23.12., 31.12. ja kiirastorstai saivat Traficomin
+    // P-vuorot, 6.12. SS-vuorot. Sivun pääsiäisosio sanoo "pääsiäispäivänä 27.3. ja toisena pääsiäispäivänä 28.3.", mikä on
+    // päiväysvirhe (pääsiäispäivä on su 28.3.2027): tässä kalenterin päivät.
     exceptions: {
       source: "jojo.joensuu.fi ja JOJO:n talviaikataulu 2026-2027",
-      checked: "2026-09-23",
+      checked: "2026-12-17",
       days: [
         { from: "2026-10-12", to: "2026-10-16", name: "Syysloma", fi: "Koulupäivävuoroja (koulp) ei ajeta." },
         { from: "2026-10-31", name: "Pyhäinpäivä", fi: "Sunnuntailiikenne, S-vuorot." },
-        { from: "2026-12-06", name: "Itsenäisyyspäivä", fi: "Sunnuntailiikenne, S-vuorot." },
+        { from: "2026-12-06", name: "Itsenäisyyspäivä", fi: "Sunnuntailiikenne, S- ja SS-vuorot." },
+        { from: "2026-12-23", name: "Aatonaatto", fi: "Keskiviikkoliikenne, Traficom-liikenteessä lisäksi erilliset P-vuorot." },
         { from: "2026-12-24", name: "Jouluaatto", fi: "Lauantailiikenne (L-vuorot). JOJO-vuoroja ei ajeta klo 15 jälkeen, Traficom-vuoroja ei ajeta." },
         { from: "2026-12-25", name: "Joulupäivä", fi: "Ei liikennöintiä." },
         { from: "2026-12-26", name: "Tapaninpäivä", fi: "Sunnuntailiikenne, S-vuorot." },
-        { from: "2026-12-31", name: "Uudenvuodenaatto", fi: "Viikonpäivän mukainen liikenne." },
+        { from: "2026-12-31", name: "Uudenvuodenaatto", fi: "Torstailiikenne, Traficom-liikenteessä lisäksi erilliset P-vuorot." },
         { from: "2027-01-01", name: "Uudenvuodenpäivä", fi: "Sunnuntailiikenne, S-vuorot." },
         { from: "2027-01-06", name: "Loppiainen", fi: "Sunnuntailiikenne, S-vuorot." },
-        { from: "2027-03-25", name: "Kiirastorstai", fi: "Arkiliikenne." },
+        { from: "2027-03-25", name: "Kiirastorstai", fi: "Torstailiikenne, Traficom-liikenteessä lisäksi erilliset P-vuorot." },
         { from: "2027-03-26", name: "Pitkäperjantai", fi: "Sunnuntailiikenne, S-vuorot." },
         { from: "2027-03-28", name: "Pääsiäispäivä", fi: "Sunnuntailiikenne, S-vuorot." },
         { from: "2027-03-29", name: "2. pääsiäispäivä", fi: "Sunnuntailiikenne, S- ja SS-vuorot." },
@@ -4740,12 +4744,12 @@ const CONFIGS = {
     // auditointi 25.9.2026). Pyhät: talviaikataulu 13.8.2026-6.6.2027 s. 114 sanasta sanaan.
     // Lomat: lappeenranta.fi "Lukuvuoden työpäivät, jaksot ja lomat" (syysloma vko 43). Syysloma
     // todennettu syötteestä: "Koulupäiväliikenne" ei aja 20.10. ja 22.10., "Ma-Pe koulujen
-    // loma-ajat" (114, 201, 301) ajaa 19.-23.10. HUOM jouluaatto: vihko "perjantailiikenne",
-    // kaupungin verkkosivu 25.9. "sunnuntailiikenne" -> tässä vihkon tieto, varmista Joukolta.
-    // Päivitä kauden vaihtuessa (kesäaikataulu 2027).
+    // loma-ajat" (114, 201, 301) ajaa 19.-23.10. Jouluaatto ja uudenvuodenaatto: vihko ja lappeenranta.fi
+    // "Juhlapyhä- ja poikkeusliikennöinti" (luettu 17.12.2026) sanovat perjantailiikenne, ja sivun muut
+    // talvikauden päivät täsmäävät listaan. Päivitä kauden vaihtuessa (kesäaikataulu 2027).
     exceptions: {
-      source: "Joukon talviaikataulu 2026–2027 (s. 114) ja lappeenranta.fi: lukuvuoden lomat",
-      checked: "2026-09-25",
+      source: "Joukon talviaikataulu 2026–2027 (s. 114) ja lappeenranta.fi: juhlapyhä- ja poikkeusliikennöinti, lukuvuoden lomat",
+      checked: "2026-12-17",
       days: [
         { from: "2026-10-19", to: "2026-10-23", name: "Syysloma", fi: "Koulupäivävuoroja ei ajeta. Loma-ajan vuorot ajetaan (mm. linjat 114, 201 ja 301)." },
         { from: "2026-10-31", name: "Pyhäinpäivä", fi: "Lauantailiikenne." },
