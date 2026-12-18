@@ -716,6 +716,11 @@
   .m-dest { overflow: hidden; text-overflow: ellipsis; width: 100%; max-width: 0; } /* max-width 0: sarake kutistuu ellipsiin eikä leventä taulua 320 px:ssä; width 100%: leveällä ruudulla kohde saa vapaan tilan kuten ennen */
   td.m-when, .m-table thead th.m-when { text-align: right; }
   td.m-when { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--wmed); }
+  @media (max-width: 480px) { /* 320 px + suurin tekstikoko: leveä linjatunnus (31AK) ja "la 26.12. 05:45" tai "Peruttu 05:45" mahtuvat, kun päivä ja peruutus ovat omalla rivillään */
+    .m-day, .m-table .dep-cancel-word { display: block; font-size: 0.6em; }
+    .m-table td, .m-table thead th { padding-left: 0.2rem; padding-right: 0.2rem; }
+    .monitor .badge { font-size: 1rem; }
+  }
   .m-table tbody tr[hidden] { display: none; }
   .m-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center;
     gap: 1rem; padding-top: 0.8rem; flex-wrap: wrap; }
@@ -1279,6 +1284,26 @@
   .ex-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: var(--wmed); }
   .ex-tag { flex: 0 0 auto; max-width: 100%; font-size: 0.78rem; padding: 0.15rem 0.5rem; border-radius: 0.9rem; background: var(--sev-warning); color: #1a1200; overflow-wrap: anywhere; } /* rivittyy vain, jos teksti ei mahdu riville (Joensuun jouluaatto 552 px 390 px:n ruudulla 17.12.2026); 0.9rem pyöristää yksirivisen kuten ennen */
   .ex-tag.ex-eve { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  /* WCAG 1.4.10, vaihe 2 (18.12.2026): 320 px + suurin tekstikoko, vuodot mitattu oikealla datalla. Vain kapea ruutu:
+     "anywhere" pienentää sarakkeen vähimmäisleveyttä, ja ilman rajausta kaupunkinäkymän luku "160" katkesi työpöydällä ja
+     raportin tulosteen taulukko rivittyi. */
+  @media screen and (max-width: 480px) {
+    .st-cols { grid-template-columns: minmax(0, 1fr); }
+    .st-cols > *, .st-panel, .st-row { min-width: 0; overflow-wrap: anywhere; }
+    #bookletLayout { width: 100%; max-width: 100%; }
+    .sc-time { max-width: 100%; box-sizing: border-box; }
+    .sc-time input[type="datetime-local"] { max-width: 100%; min-width: 0; }
+    .stl-item { min-width: 0; }
+    .stl-name { min-width: 0; overflow-wrap: anywhere; }
+    .stl-time { flex: 0 0 auto; }
+    /* Pitkät yhdyssanat (ruotsi, tietosuojaseloste, laaturaportin pysäkkinimet) rivittyvät eivätkä levitä korttia. */
+    #app :is(h1, h2, h3, li, dt, dd, p, label) { overflow-wrap: anywhere; }
+    /* Kaupunkinäkymä (vendor/savikurki-ydin): vain suurennettu teksti, luvut eivät katkea. */
+    #app .sy-tilanne__luku { overflow-wrap: normal; }
+    html:is([data-text="large"], [data-text="larger"]) #knYdin :is(td, th, a, span, div):not(.sy-tilanne__luku) { overflow-wrap: anywhere; }
+    html:is([data-text="large"], [data-text="larger"]) #knYdin :is(.sy-tila, .sy-stila) { white-space: normal; }
+    html:is([data-text="large"], [data-text="larger"]) #knYdin .sy-taulu--pino :is(th, td) { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); } /* vendorin 6,5 rem minimi ylittää 40 % suurimmalla tekstikoolla */
+  }
   p.co2 { margin: 0.3rem 0 0.1rem; font-size: 0.88rem; color: #1e7d3a; }
   html[data-theme="dark"] p.co2 { color: #5fd07f; }
   #fbForm label { display: block; font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0 0.15rem; }
@@ -15731,6 +15756,11 @@ function monitorAlertsHtml(alerts) {
   return (alerts || []).slice(0, 2).map(a => `<div class="m-alert sev-${esc(a.alertSeverityLevel)}" data-m-alert>${icon("warning")} <strong>${esc(a.alertHeaderText || t("alertDefault"))}</strong></div>`).join("");
 }
 
+// Monitorin lähtöaika. Päivä (yöllä tai pyhänä "la", "la 26.12.") omassa spanissa, jotta kapea ruutu voi rivittää sen.
+function monWhenHtml(d) {
+  return `${d.day ? `<span class="m-day">${esc(d.day)}</span> ` : ""}${esc(d.when)}${d.rt ? rtMarkHtml() : ""}`;
+}
+
 // Kaksikielisen kaupungin monitorin sarakeotsikoiden kieli kellonajasta: fi 10 s, sv 10 s, ...
 // E-paper-tilassa 60 s välein, ettei näyttö päivity turhaan.
 function monitorHeadLang(ms, eink) {
@@ -15810,7 +15840,7 @@ async function viewMonitor(stopId) {
         <td class="m-line"><span class="badge"${style}>${esc(r.shortName || "")}</span></td>
         <td class="m-dest">${esc(st.headsign || "")}${ta ? ta.html : ""}</td>
         ${d.canceled ? `<td class="m-when dep-cancel-cell">${canceledCellHtml(st)}</td>` :
-        `<td class="m-when${d.rt ? " rt" : ""}">${d.day ? esc(d.day) + " " : ""}${esc(d.when)}${d.rt ? rtMarkHtml() : ""}</td>`}
+        `<td class="m-when${d.rt ? " rt" : ""}">${monWhenHtml(d)}</td>`}
       </tr>`;
     }).join("");
   };
