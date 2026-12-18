@@ -4064,6 +4064,8 @@ async function a11yPerus(page) {
   for (const r of ["#/poikkeukset", "?city=joensuu#/poikkeukset", "?city=lappeenranta#/poikkeukset", "#/monitori/Lahti:103614", "#/tulosteet"]) {
     await page.goto(BASE + "/" + r, { waitUntil: "networkidle2" });
     await page.reload({ waitUntil: "networkidle2" });
+    // networkidle2 sallii kaksi keskeneräistä hakua: odota sisältö (masterin CI 18.12.2026: monitorin lähdöt eivät olleet ehtineet).
+    await page.waitForSelector(r.includes("monitori") ? "#mRows td.m-when" : "ul.ex-list li.ex-row, #app h1, #app h2", { timeout: 30000 }).catch(() => {});
     await sleep(800);
     // Monitorin levein tapaus kellonajasta riippumatta: yöllä ja pyhinä lähtö on "la 26.12. 05:45" (CI 18.12.2026 klo 3.55: 322 px).
     if (r.includes("monitori")) await page.evaluate(() => {
@@ -4101,6 +4103,7 @@ async function a11yPerus(page) {
     for (const r of ["tilanne", "tulosteet/vihko", "reitti", "kaupunki", "kaupunki/tyojono", "kaupunki/raportti", "tietosuoja", "asetukset", "laatu", linja]) {
       if (!r) continue;
       await page.goto(BASE + "/" + q + "#/" + r, { waitUntil: "networkidle2" });
+      await page.waitForSelector("#app h1, #app h2", { timeout: 30000 }).catch(() => {});
       await sleep(900);
       kapea2.push(await page.evaluate((qq, rr) => ({ k: qq + rr, sw: document.documentElement.scrollWidth, iw: window.innerWidth,
         sisalto: !!document.querySelector("#app h1, #app h2"),
