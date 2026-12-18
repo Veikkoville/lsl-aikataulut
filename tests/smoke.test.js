@@ -4073,6 +4073,34 @@ async function a11yPerus(page) {
   kapeaLeveys.every(k => k.sisalto && k.sw <= k.iw)
     ? ok("kapea näyttö: poikkeukset (Lahti, Joensuu ja Lappeenranta), monitori ja tulostekeskus 320 px + suurin tekstikoko ilman vaakavieritystä")
     : fail("kapea näyttö: vaakavieritys: " + JSON.stringify(kapeaLeveys));
+
+  // Vaihe 2 (18.12.2026): sama 320 px + suurin tekstikoko loput reitit kolmessa asetuksessa. Mittaus oikealla datalla ennen
+  // korjausta: 33 vuotoa (tilanne 385 px, vihko 685-724, reittihaku 371, työjono 329, raportti 353, linjasivu 321-335,
+  // tietosuoja 350-360, laatu sv 362). Konteksti: Lahti tumma, Lahti kuntalaistila, Vaasa ruotsiksi.
+  await page.setViewport({ width: 320, height: 700 });
+  const kapea2 = [];
+  for (const [q, ls] of [["?city=lahti", { textSize: "larger", theme: "dark" }],
+                         ["?city=lahti&nakyma=kuntalainen", { textSize: "larger" }],
+                         ["?city=vaasa", { textSize: "larger", lang: "sv" }]]) {
+    await page.goto(BASE + "/" + q + "#/", { waitUntil: "networkidle2" });
+    await page.evaluate(l => { localStorage.clear(); for (const [a, b] of Object.entries(l)) localStorage.setItem(a, b); }, ls);
+    await page.reload({ waitUntil: "networkidle2" });
+    await page.goto(BASE + "/" + q + "#/linjasto", { waitUntil: "networkidle2" });
+    await sleep(800);
+    const linja = await page.evaluate(() => document.querySelector('a[href^="#/linja/"]')?.getAttribute("href")?.slice(2) || null);
+    for (const r of ["tilanne", "tulosteet/vihko", "reitti", "kaupunki/tyojono", "kaupunki/raportti", "tietosuoja", "asetukset", "laatu", linja]) {
+      if (!r) continue;
+      await page.goto(BASE + "/" + q + "#/" + r, { waitUntil: "networkidle2" });
+      await sleep(900);
+      kapea2.push(await page.evaluate((qq, rr) => ({ k: qq + rr, sw: document.documentElement.scrollWidth, iw: window.innerWidth,
+        sisalto: !!document.querySelector("#app h1, #app h2") }), q, r));
+    }
+  }
+  await page.evaluate(() => { localStorage.clear(); });
+  await page.setViewport({ width: 800, height: 600 });
+  kapea2.length >= 20 && kapea2.every(k => k.sisalto && k.sw <= k.iw)
+    ? ok(`kapea näyttö, vaihe 2: ${kapea2.length} reittiä (Lahti tumma ja kuntalaistila, Vaasa ruotsiksi) 320 px + suurin tekstikoko ilman vaakavieritystä`)
+    : fail("kapea näyttö, vaihe 2: vaakavieritys tai tyhjä näkymä: " + JSON.stringify(kapea2.filter(k => !k.sisalto || k.sw > k.iw)));
   await page.goto(BASE + "/#/poikkeukset", { waitUntil: "networkidle2" });
 
   // Päivävertailu: puhdas funktio kiinteällä aineistolla (A: ajaa vain vertailupäivänä, B identtinen, C yhden välipysäkin

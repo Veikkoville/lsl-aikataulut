@@ -1279,6 +1279,22 @@
   .ex-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: var(--wmed); }
   .ex-tag { flex: 0 0 auto; max-width: 100%; font-size: 0.78rem; padding: 0.15rem 0.5rem; border-radius: 0.9rem; background: var(--sev-warning); color: #1a1200; overflow-wrap: anywhere; } /* rivittyy vain, jos teksti ei mahdu riville (Joensuun jouluaatto 552 px 390 px:n ruudulla 17.12.2026); 0.9rem pyöristää yksirivisen kuten ennen */
   .ex-tag.ex-eve { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  /* WCAG 1.4.10, vaihe 2 (18.12.2026): 320 px + suurin tekstikoko, vuodot mitattu oikealla datalla. Tilanne-sivun kaksi
+     saraketta, vihkon muoto -valinta, reittihaun aikakenttä, linjasivun pysäkkijana sekä kaupunkinäkymän (vendor/savikurki-ydin)
+     tila-merkit ja raporttitaulukko. */
+  .st-cols { grid-template-columns: minmax(0, 1fr); }
+  .st-cols > *, .st-panel, .st-row { min-width: 0; overflow-wrap: anywhere; }
+  #bookletLayout { width: 100%; max-width: 100%; }
+  .sc-time { max-width: 100%; box-sizing: border-box; }
+  .sc-time input[type="datetime-local"] { max-width: 100%; min-width: 0; }
+  .stl-item { min-width: 0; }
+  .stl-name { min-width: 0; overflow-wrap: anywhere; }
+  .stl-time { flex: 0 0 auto; }
+  .sy-tila, .sy-stila { white-space: normal; overflow-wrap: anywhere; }
+  .sy-solu, .sy-r-taulu :is(th, td) { overflow-wrap: anywhere; }
+  #knYdin .sy-taulu--pino :is(th, td) { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); }  /* vendorin 6,5 rem minimi ylittää 40 % suurimmalla tekstikoolla */
+  /* Pitkät yhdyssanat (ruotsi, tietosuojaseloste, laaturaportin pysäkkinimet) rivittyvät eivätkä levitä korttia. */
+  #app :is(h1, h2, h3, li, dt, dd, p, label), #knYdin :is(td, th, a, span, div) { overflow-wrap: anywhere; }
   p.co2 { margin: 0.3rem 0 0.1rem; font-size: 0.88rem; color: #1e7d3a; }
   html[data-theme="dark"] p.co2 { color: #5fd07f; }
   #fbForm label { display: block; font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0 0.15rem; }

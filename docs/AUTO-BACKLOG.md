@@ -370,7 +370,7 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       monitori (363) ja tulostekeskus (467); korjattu CSS:llä, smoke-tarkistus lisätty. Muut 10 näkymää olivat jo 320.
       Pisteet: arvo 3/3 · kiire 1/3 · työ S · myynti 1/3 · uutuus 1/2 = 8
       Mittari: smoke-tarkistus (3 näkymää, scrollWidth <= 320) vihreä CI:ssä · tarkistus 2027-01-16 (PR, 2026-12-17; kärkivuoro, vaihe 1)
-- [ ] index.html + tests/smoke.test.js: saavutettavuus, kapea näyttö, vaihe 2: mittaa 320 px + suurin tekstikoko myös
+- [x] (PR, 2026-12-18; mitattu 5 asetusta x 26 reittiä, 33 vuotoa korjattu CSS:llä, smokeen 27 reittiä; Raasepori pysäkki ja monitori sekä vihko, tiskin pysäkkikortti ja reittihaun tulokset jäävät mittaamatta) index.html + tests/smoke.test.js: saavutettavuus, kapea näyttö, vaihe 2: mittaa 320 px + suurin tekstikoko myös
       kaksikielisessä kaupungissa (ruotsinkieliset pitkät sanat), kuntalaistilassa ja tummalla teemalla, sekä loput
       reitit (`#/kaupunki/*`, vihko, tiskin pysäkkikortti, reittihaun tulokset). Korjaa vuodot CSS:llä ja laajenna
       smoke-tarkistusta. Todennus: smoke vihreä; mittaus mittaa.cjs:llä ennen ja jälkeen PR:n runkoon.
