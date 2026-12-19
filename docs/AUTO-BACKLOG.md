@@ -325,7 +325,7 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       Pisteet: arvo 2/3 · kiire 1/3 · työ M · myynti 1/3 · uutuus 1/2 = 5
       Mittari: prod-smoke tiskillä (saman linjan pysäkit -> tulosrivi) vihreä viikkoajossa · tarkistus 2027-01-11
       Oikea data: Lahden kahdella pysäkkiparilla tulosteen rivit täsmäävät feedin vuoron pysäkkijonoon.
-- [ ] index.html: monitori valmiiksi infonäytölle. (1) Rivimäärä ruudun korkeudesta, ettei 12. rivi ja alatunniste
+- [x] (PR, 2026-12-19; kaikki neljä kohtaa tehty vaiheina 1-4 alla, ei uutta koodia) index.html: monitori valmiiksi infonäytölle. (1) Rivimäärä ruudun korkeudesta, ettei 12. rivi ja alatunniste
       leikkaudu 1920x1080:ssa, ja LÄHTEE-otsikko samaan sarakkeeseen (auditointi L1); (2) kaksikielisessä kaupungissa
       otsikot vuorottelevat fi/sv 10 s välein; (3) voimassa oleva häiriötiedote bannerina; (4) `?eink=1` harmaasävy ilman
       animaatioita e-paper-näytöille. Todennus: smoke 1920x1080: viimeinen rivi ja alatunniste ovat kokonaan näkyvissä;
