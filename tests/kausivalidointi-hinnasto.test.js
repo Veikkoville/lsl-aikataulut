@@ -87,6 +87,31 @@ ok("Turku 4.1.2027: yölisä, päiväalennus ja kotikuntaehto poistuvat teksteis
   && kielet.every(k => tJalkeen.i18n.sourceNote[k].includes(pv4(k)) && !tJalkeen.i18n.sourceNote[k].includes(pv1(k))),
   { transfer: tJalkeen.i18n.transfer.fi, flat: tJalkeen.i18n.flatBody.fi });
 ok("Turku: ennen 4.1.2027 kampanjahuomautusta ei näytetä", !tEnnen.i18n.seasonNote, tEnnen.i18n.seasonNote);
+// --- Lahti (LSL) 18.1.2027: odotetut luvut LSL:n hinnastosta (lsl.fi/liput-ja-hinnat/hinnasto ja uudethinnat, luettu
+// 20.12.2026). Lapsen kertalippu on 2,00 €: lautakunta muutti 16.12.2026 esityslistan 2,50 euron ehdotusta.
+const lsl = extractConfigs().lahti.fares;
+const lEnnen = faresInEffect(lsl, "2027-01-17"), lJalkeen = faresInEffect(lsl, "2027-01-18");
+const rivit = (a, k) => JSON.stringify(a.map(s => k.map(x => s[x])));
+ok("Lahti 17.1.2027: nykyiset hinnat (2,95 / 1,50 / 2,10, lähimaksu 3,10, 30 vrk 62, katot 10 ja 30) ja oma sovellusrivi",
+  lEnnen.single.cardApp.adult === "2,95" && lEnnen.single.cardApp.child === "1,50" && lEnnen.single.cardApp.reduced === "2,10"
+  && lEnnen.single.contactless === "3,10" && lEnnen.single.app && lEnnen.season[0].adult === "62"
+  && lEnnen.capDay === "10" && lEnnen.capWeek === "30" && !lEnnen.i18n.seasonNote && !("next" in lEnnen), lEnnen.single);
+ok("Lahti 17.1.2027: lähdeteksti kertoo tulevasta muutoksesta ja vanhojen hintojen viimeisestä myyntipäivästä",
+  kielet.every(k => lEnnen.i18n.sourceNote[k].includes("18.1.2027") && lEnnen.i18n.sourceNote[k].includes("17.1.2027")), lEnnen.i18n.sourceNote);
+ok("Lahti 18.1.2027: kertaliput 3,50 / 2,00 / 2,50, lähimaksu 3,50, palvelupiste 3,80 / 2,00, katot 11 ja 33",
+  JSON.stringify(lJalkeen.single) === JSON.stringify({ cardApp: { adult: "3,50", child: "2,00", reduced: "2,50" }, contactless: "3,50",
+    salespoint: { adult: "3,80", child: "2,00", reduced: "3,80" } })
+  && lJalkeen.capDay === "11" && lJalkeen.capWeek === "33" && lJalkeen.cardFee === "5", lJalkeen.single);
+ok("Lahti 18.1.2027: kausiliput 30-365 vrk ja vuorokausiliput 1, 3 ja 7 vrk",
+  rivit(lJalkeen.season, ["d", "adult", "child", "reduced"]) === JSON.stringify([["30", "69", "35", "49"], ["90", "199", "95", "140"],
+    ["180", "355", "185", "255"], ["270", "510", "255", "350"], ["365", "630", "280", "465"]])
+  && rivit(lJalkeen.day, ["d", "adult", "child"]) === JSON.stringify([["1", "11", "6"], ["3", "22", "11"], ["7", "33", "17"]]),
+  { season: lJalkeen.season, day: lJalkeen.day });
+ok("Lahti 18.1.2027: alennusryhmien vuorokausiliput 8/16/24, junabussi 5,50/89 ja 4/69, muutosilmoitus poistuu, linkki säilyy",
+  kielet.every(k => ["8 €", "16 €", "24 €"].every(n => lJalkeen.i18n.dayNote[k].includes(n))
+    && ["5,50 €", "89 €", "4 €", "69 €"].every(n => lJalkeen.i18n.seasonNote[k].includes(n))
+    && !/1[78]\.1\.2027/.test(lJalkeen.i18n.sourceNote[k]))
+  && lJalkeen.checked === "20.12.2026" && lJalkeen.url === lsl.url && lJalkeen.i18n.where === lsl.i18n.where, lJalkeen.i18n.sourceNote);
 const lahti = { checked: "1.1.2026", single: { cardApp: { adult: "3,00" } }, i18n: { sourceNote: { fi: "a" } } };
 ok("ilman nextiä sama olio", faresInEffect(lahti, "2027-01-04") === lahti);
 ok("virheellinen next.from ei vaihda mitään", faresInEffect({ ...lahti, next: { from: "4.1.2027", checked: "x" } }, "2027-01-04").checked === "1.1.2026");
