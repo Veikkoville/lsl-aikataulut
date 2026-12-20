@@ -3007,9 +3007,9 @@ const CONFIGS = {
           fi: "1.6.2026 alkaen vyöhykerajat poistuivat: sama lippu kelpaa koko LSL-alueella, eikä matkan pituus vaikuta hintaan.",
           sv: "Från och med 1.6.2026 har zongränserna tagits bort: samma biljett gäller i hela LSL-området och resans längd påverkar inte priset.",
           en: "Since 1 June 2026 zone boundaries have been removed: one ticket is valid across the whole LSL area and journey length does not affect the price." },
-        transfer: { fi: "Vaihtoaika 70 minuuttia: samalla lipulla voit vaihtaa vapaasti.",
-          sv: "Bytestid 70 minuter: du kan byta fritt med samma biljett.",
-          en: "Transfer time 70 minutes: you can change freely on the same ticket." },
+        transfer: { fi: "Vaihtoaika 70 minuuttia: samalla lipulla voit vaihtaa vapaasti. Palvelupisteen paperisessa kertalipussa ei ole vaihto-oikeutta.",
+          sv: "Bytestid 70 minuter: du kan byta fritt med samma biljett. Serviceställets engångsbiljett på papper ger inte rätt till byte.",
+          en: "Transfer time 70 minutes: you can change freely on the same ticket. The paper single ticket from a service point does not allow transfers." },
         colAdult: { fi: "Aikuinen (25–64 v)", sv: "Vuxen (25–64 år)", en: "Adult (25–64)" },
         colChild: { fi: "Lapsi (7–16 v)", sv: "Barn (7–16 år)", en: "Child (7–16)" },
         colReduced: { fi: "Nuoriso (17–24) / opisk. / seniori (65+)",
@@ -3038,6 +3038,52 @@ const CONFIGS = {
           sv: "Uppgifterna är sammanställda från LSL:s officiella sidor och kontrollerade {date}. Detta är en inofficiell tjänst: kontrollera aktuella priser och villkor på lsl.fi.",
           en: "This information is compiled from LSL's official pages and checked on {date}. This is an unofficial service: please confirm current prices and terms at lsl.fi." },
         sourceLink: { fi: "Virallinen hinnasto (lsl.fi)", sv: "Officiell prislista (lsl.fi)", en: "Official price list (lsl.fi)" },
+      },
+      // Hinnat 18.1.2027 alkaen (faresInEffect vaihtaa ne itse sinä päivänä). Lähde: LSL:n hinnasto ja sivu
+      // lsl.fi/liput-ja-hinnat/uudethinnat, luettu 20.12.2026 (päätös: Lahden seudun joukkoliikennelautakunta 16.12.2026).
+      // Kokouksen esityslistan liitteessä lapsen kertalippu oli 2,50 €, mutta lautakunta päätti 2,00 €, joten lähde on
+      // LSL:n sivu eikä liite. Kortin ja sovelluksen hinta on 18.1. alkaen sama myös nuorille, joten oma app-rivi jää pois.
+      next: {
+        from: "2027-01-18",
+        checked: "20.12.2026",
+        noticeBefore: {
+          fi: "LSL:n hinnat muuttuvat 18.1.2027, ja sivu vaihtuu silloin uusiin hintoihin. Liput myydään 17.1.2027 saakka vanhoilla hinnoilla.",
+          sv: "LSL:s priser ändras 18.1.2027, och sidan visar då de nya priserna. Biljetterna säljs till de gamla priserna till och med 17.1.2027.",
+          en: "LSL fares change on 18.1.2027, and this page will then show the new fares. Tickets are sold at the old prices until 17.1.2027." },
+        single: {
+          cardApp: { adult: "3,50", child: "2,00", reduced: "2,50" },
+          contactless: "3,50",
+          salespoint: { adult: "3,80", child: "2,00", reduced: "3,80" },
+        },
+        season: [
+          { d: "30", adult: "69", child: "35", reduced: "49" },
+          { d: "90", adult: "199", child: "95", reduced: "140" },
+          { d: "180", adult: "355", child: "185", reduced: "255" },
+          { d: "270", adult: "510", child: "255", reduced: "350" },
+          { d: "365", adult: "630", child: "280", reduced: "465" },
+        ],
+        day: [
+          { d: "1", adult: "11", child: "6" },
+          { d: "3", adult: "22", child: "11" },
+          { d: "7", adult: "33", child: "17" },
+        ],
+        capDay: "11", capWeek: "33",
+        i18n: {
+          flatBody: {
+            fi: "Sama lippu kelpaa koko LSL-alueella, eikä matkan pituus vaikuta hintaan. Nuorten (17–24 v), opiskelijoiden ja seniorien alennusliput vaativat Waltti Mobiilissa vahvan tunnistautumisen.",
+            sv: "Samma biljett gäller i hela LSL-området och resans längd påverkar inte priset. Rabattbiljetter för ungdomar (17–24 år), studerande och seniorer kräver stark autentisering i Waltti Mobiili.",
+            en: "One ticket is valid across the whole LSL area and journey length does not affect the price. Discount tickets for youth (17–24), students and seniors require strong identification in the Waltti Mobiili app." },
+          methodCardApp: { fi: "Waltti-kortti tai Waltti Mobiili", sv: "Waltti-kort eller Waltti Mobiili",
+            en: "Waltti card or Waltti Mobiili app" },
+          seasonNote: {
+            fi: "Junabussi-lippu Waltti Mobiilissa: VR:n lähijunat väleillä Lahti–Kausala, Lahti–Henna ja Lahti–Lappila sekä LSL:n bussit. Kertalippu 5,50 € ja 30 vrk 89 €, lapselle, nuorelle, opiskelijalle ja seniorille 4 € ja 69 €.",
+            sv: "Tåg- och bussbiljetten Junabussi i Waltti Mobiili: VR:s närtåg på sträckorna Lahtis–Kausala, Lahtis–Henna och Lahtis–Lappila samt LSL:s bussar. Engångsbiljett 5,50 € och 30 dygn 89 €, för barn, ungdomar, studerande och seniorer 4 € och 69 €.",
+            en: "The Junabussi ticket in the Waltti Mobiili app covers VR commuter trains on the Lahti–Kausala, Lahti–Henna and Lahti–Lappila sections and LSL buses. Single ticket 5,50 € and 30 days 89 €; for children, youth, students and seniors 4 € and 69 €." },
+          dayNote: {
+            fi: "Nuoret (17–24 v), opiskelijat ja seniorit (65+): 1 vrk 8 €, 3 vrk 16 € ja 7 vrk 24 € Waltti Mobiilissa.",
+            sv: "Ungdomar (17–24 år), studerande och seniorer (65+): 1 dygn 8 €, 3 dygn 16 € och 7 dygn 24 € i Waltti Mobiili.",
+            en: "Youth (17–24), students and seniors (65+): 1 day 8 €, 3 days 16 € and 7 days 24 € in the Waltti Mobiili app." },
+        },
       },
     },
   },
@@ -5787,6 +5833,7 @@ const STRINGS = {
     faresColReduced: "Alennusryhmät",
     faresColDuration: "Kesto",
     faresDays: "{n} vrk",
+    faresDay1: "1 vrk",
     faresMethodCardApp: "Kortti tai sovellus",
     faresMethodApp: "Sovellus",
     faresMethodContactless: "Lähimaksu",
@@ -6772,6 +6819,7 @@ const STRINGS = {
     faresColReduced: "Reduced fares",
     faresColDuration: "Duration",
     faresDays: "{n} days",
+    faresDay1: "1 day",
     faresMethodCardApp: "Card or app",
     faresMethodApp: "App",
     faresMethodContactless: "Contactless",
@@ -7734,6 +7782,7 @@ const STRINGS = {
     faresColReduced: "Rabattgrupper",
     faresColDuration: "Längd",
     faresDays: "{n} dygn",
+    faresDay1: "1 dygn",
     faresMethodCardApp: "Kort eller app",
     faresMethodApp: "App",
     faresMethodContactless: "Närbetalning",
@@ -17076,7 +17125,7 @@ async function viewFares() {
   const seasonRows = z => z.season.map(s =>
     `<tr><th scope="row">${t("faresDays", { n: s.d })}</th>${cells(grpVals(s))}</tr>`).join("");
   const dayRows = z => z.day.map(s =>
-    `<tr><th scope="row">${t("faresDays", { n: s.d })}</th><td>${eur(s.adult)}</td><td>${eur(s.child)}</td></tr>`).join("");
+    `<tr><th scope="row">${String(s.d) === "1" ? t("faresDay1") : t("faresDays", { n: s.d })}</th><td>${eur(s.adult)}</td><td>${eur(s.child)}</td></tr>`).join("");
   // Vyöhykeotsikko renderöidään vain jos vyöhykkeitä on useampi kuin yksi.
   const zoneH = z => (zoned ? `
       <h4 class="fare-zone">${esc(zoneLabel(z))}</h4>` : "");

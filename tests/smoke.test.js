@@ -4373,10 +4373,14 @@ async function a11yPerus(page) {
   // --- Liput ja hinnat ---
   await page.goto(BASE + "/#/liput", { waitUntil: "networkidle2" });
   if (await expect("table.fare", "liput: hinnasto latautuu")) {
-    const has295 = await page.evaluate(() => document.body.textContent.includes("2,95"));
+    // Aikuisen kertalippu luetaan taulukon ensimmäisestä hintasolusta. Uusi hinnasto tulee voimaan 18.1.2027
+    // (CONFIG.lahti.fares.next), joten odotettu hinta riippuu ajopäivästä.
+    const hinta = await page.evaluate(() => ({
+      odotettu: FARES_TODAY >= "2027-01-18" ? "3,50" : "2,95",
+      nakyy: document.querySelector("table.fare tbody td")?.textContent.replace(/\s*€$/, "").trim() }));
     const hasSource = await page.$("a[href*='lsl.fi/liput-ja-hinnat/hinnasto']");
-    has295 && hasSource ? ok("liput: kertalippu 2,95 € näkyy + virallinen lähdelinkki")
-                        : fail("liput: vahvistettu hinta tai lähdelinkki puuttuu");
+    hinta.nakyy === hinta.odotettu && hasSource ? ok(`liput: kertalippu ${hinta.nakyy} € näkyy + virallinen lähdelinkki`)
+                        : fail(`liput: vahvistettu hinta tai lähdelinkki puuttuu (${JSON.stringify(hinta)})`);
   }
 
   // --- Keskustan pysäkit (#/laiturit): pysäkit avoimesta datasta + virallinen PDF ---
