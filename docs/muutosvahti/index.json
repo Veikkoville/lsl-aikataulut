@@ -1,11 +1,11 @@
 {
  "kaupungit": {
   "vaasa": {
-   "ajettu": "2026-12-13T04:03:45.771Z",
-   "pysakkeja": 554,
-   "tulossa": 458,
-   "muuttunut": 0,
-   "poikkeus": 482,
+   "ajettu": "2026-12-20T03:59:17.394Z",
+   "pysakkeja": 553,
+   "tulossa": 192,
+   "muuttunut": 265,
+   "poikkeus": 481,
    "voimaan": "2027-01-02",
    "tarkista": 187,
    "puuttuvat": [
@@ -27,12 +27,12 @@
    ]
   },
   "lahti": {
-   "ajettu": "2026-12-13T03:32:21.409Z",
+   "ajettu": "2026-12-20T03:30:20.530Z",
    "pysakkeja": 2281,
-   "tulossa": 41,
-   "muuttunut": 120,
+   "tulossa": 1,
+   "muuttunut": 40,
    "poikkeus": 1710,
-   "voimaan": "2026-12-27",
+   "voimaan": "2027-01-04",
    "tarkista": 36,
    "puuttuvat": [
     {
@@ -47,13 +47,13 @@
    ]
   },
   "kuopio": {
-   "ajettu": "2026-12-13T03:39:00.049Z",
+   "ajettu": "2026-12-20T03:35:52.845Z",
    "pysakkeja": 1879,
-   "tulossa": 0,
+   "tulossa": 7,
    "muuttunut": 0,
    "poikkeus": 998,
-   "voimaan": null,
-   "tarkista": 225,
+   "voimaan": "2027-01-07",
+   "tarkista": 223,
    "puuttuvat": [
     {
      "pvm": "2026-12-22",
@@ -75,7 +75,7 @@
    ]
   },
   "salo": {
-   "ajettu": "2026-12-13T03:51:33.474Z",
+   "ajettu": "2026-12-20T03:47:51.427Z",
    "pysakkeja": 859,
    "tulossa": 0,
    "muuttunut": 0,
@@ -85,41 +85,50 @@
    "kausiLoppuu": "2026-12-31"
   },
   "kajaani": {
-   "ajettu": "2026-12-13T03:54:40.905Z",
+   "ajettu": "2026-12-20T03:54:13.242Z",
    "pysakkeja": 889,
-   "tulossa": 0,
-   "muuttunut": 27,
+   "tulossa": 306,
+   "muuttunut": 0,
    "poikkeus": 834,
-   "voimaan": null
+   "voimaan": "2027-01-08"
   },
   "kotka": {
-   "ajettu": "2026-12-13T04:19:13.848Z",
-   "pysakkeja": 980,
-   "tulossa": 0,
-   "muuttunut": 14,
-   "poikkeus": 560,
-   "voimaan": null,
-   "kausiPuuttuu": true,
-   "kausiLoppuu": "2027-01-06"
+   "ajettu": "2026-12-20T04:07:57.081Z",
+   "pysakkeja": 978,
+   "tulossa": 386,
+   "muuttunut": 16,
+   "poikkeus": 779,
+   "voimaan": "2027-01-02",
+   "tarkista": 14,
+   "puuttuvat": [
+    {
+     "pvm": "2027-01-05",
+     "linjat": [
+      "P072",
+      "P074B",
+      "P077"
+     ]
+    }
+   ]
   },
   "raasepori": {
-   "ajettu": "2026-12-13T04:20:49.968Z",
-   "pysakkeja": 423,
-   "tulossa": 0,
-   "muuttunut": 0,
-   "poikkeus": 421,
-   "voimaan": null
+   "ajettu": "2026-12-20T04:09:30.865Z",
+   "pysakkeja": 424,
+   "tulossa": 16,
+   "muuttunut": 1,
+   "poikkeus": 407,
+   "voimaan": "2027-01-11"
   },
   "kouvola": {
-   "ajettu": "2026-12-13T04:24:43.546Z",
+   "ajettu": "2026-12-20T04:12:46.426Z",
    "pysakkeja": 1114,
-   "tulossa": 0,
-   "muuttunut": 0,
-   "poikkeus": 567,
-   "voimaan": null
+   "tulossa": 4,
+   "muuttunut": 20,
+   "poikkeus": 578,
+   "voimaan": "2027-01-07"
   },
   "mikkeli": {
-   "ajettu": "2026-12-13T04:28:23.688Z",
+   "ajettu": "2026-12-20T04:15:42.926Z",
    "pysakkeja": 1050,
    "tulossa": 0,
    "muuttunut": 0,
@@ -127,14 +136,20 @@
    "voimaan": null
   },
   "hameenlinna": {
-   "ajettu": "2026-12-13T04:35:43.887Z",
-   "pysakkeja": 1352,
+   "ajettu": "2026-12-20T04:22:30.083Z",
+   "pysakkeja": 1353,
    "tulossa": 126,
    "muuttunut": 1,
    "poikkeus": 963,
    "voimaan": "2027-01-11",
-   "tarkista": 76,
+   "tarkista": 77,
    "puuttuvat": [
+    {
+     "pvm": "2027-01-05",
+     "linjat": [
+      "230"
+     ]
+    },
     {
      "pvm": "2027-01-08",
      "linjat": [
@@ -144,60 +159,51 @@
    ]
   },
   "joensuu": {
-   "ajettu": "2026-12-13T04:41:30.512Z",
+   "ajettu": "2026-12-20T04:27:09.296Z",
    "pysakkeja": 1599,
-   "tulossa": 10,
-   "muuttunut": 0,
-   "poikkeus": 733,
-   "voimaan": "2027-01-08",
-   "tarkista": 716,
+   "tulossa": 6,
+   "muuttunut": 4,
+   "poikkeus": 1142,
+   "voimaan": "2027-01-02",
+   "tarkista": 1,
    "puuttuvat": [
     {
      "pvm": "2026-12-22",
      "linjat": [
-      "4",
-      "9",
-      "11",
-      "12",
-      "101",
-      "102",
-      "112",
-      "114",
       "122",
       "124",
-      "127",
-      "131",
-      "201",
-      "202",
-      "203",
-      "206",
-      "207",
-      "211",
-      "212",
-      "214",
-      "215"
+      "127"
      ]
     }
    ]
   },
   "jyvaskyla": {
-   "ajettu": "2026-12-13T04:50:14.286Z",
+   "ajettu": "2026-12-20T04:34:09.954Z",
    "pysakkeja": 2191,
-   "tulossa": 44,
+   "tulossa": 35,
    "muuttunut": 64,
    "poikkeus": 1563,
-   "voimaan": "2027-01-19"
+   "voimaan": "2027-01-26"
   },
   "lappeenranta": {
-   "ajettu": "2026-12-13T04:53:58.999Z",
-   "pysakkeja": 1075,
+   "ajettu": "2026-12-20T04:37:13.776Z",
+   "pysakkeja": 1076,
    "tulossa": 0,
-   "muuttunut": 0,
-   "poikkeus": 654,
-   "voimaan": null
+   "muuttunut": 1,
+   "poikkeus": 665,
+   "voimaan": null,
+   "tarkista": 1,
+   "puuttuvat": [
+    {
+     "pvm": "2027-01-05",
+     "linjat": [
+      "201"
+     ]
+    }
+   ]
   },
   "pori": {
-   "ajettu": "2026-12-13T05:09:04.305Z",
+   "ajettu": "2026-12-20T04:51:30.194Z",
    "pysakkeja": 1074,
    "tulossa": 0,
    "muuttunut": 0,
@@ -205,7 +211,7 @@
    "voimaan": null
   },
   "rovaniemi": {
-   "ajettu": "2026-12-13T05:10:36.008Z",
+   "ajettu": "2026-12-20T04:52:46.076Z",
    "pysakkeja": 424,
    "tulossa": 0,
    "muuttunut": 0,
@@ -213,23 +219,23 @@
    "voimaan": null
   },
   "turku": {
-   "ajettu": "2026-12-13T05:24:07.777Z",
-   "pysakkeja": 3546,
-   "tulossa": 75,
-   "muuttunut": 43,
-   "poikkeus": 1807,
-   "voimaan": "2027-01-04"
+   "ajettu": "2026-12-20T05:03:58.389Z",
+   "pysakkeja": 3545,
+   "tulossa": 67,
+   "muuttunut": 107,
+   "poikkeus": 2244,
+   "voimaan": "2027-01-03"
   },
   "oulu": {
-   "ajettu": "2026-12-13T05:05:24.963Z",
+   "ajettu": "2026-12-20T04:48:32.727Z",
    "pysakkeja": 1969,
    "tulossa": 412,
    "muuttunut": 0,
-   "poikkeus": 854,
-   "voimaan": "2027-01-07"
+   "poikkeus": 880,
+   "voimaan": "2026-12-21"
   },
   "inkoo": {
-   "ajettu": "2026-12-13T05:24:51.049Z",
+   "ajettu": "2026-12-20T05:04:36.352Z",
    "pysakkeja": 156,
    "tulossa": 0,
    "muuttunut": 0,
@@ -237,5 +243,5 @@
    "voimaan": null
   }
  },
- "ajettu": "2026-12-13T05:24:59.055Z"
+ "ajettu": "2026-12-20T05:04:44.357Z"
 }
