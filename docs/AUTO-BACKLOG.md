@@ -686,6 +686,25 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       ennen kuin lista päättyy 6.5.2027 · tarkistus 2027-04-15 (pisteet ja mittari: CoS 14.12.)
       Oikea data: WARN-rivit verrataan kaupunkien virallisiin poikkeussivuihin kahdessa tapauksessa (tarkistamaton pyhä ja
       loppuva lista); 14.12.2026 vertailu on tämän rivin lähde.
+- [ ] tests/kausivalidointi.js: tarkistus 5 (hinnaston tarkistuspäivä) varoittaa jo joulukuussa. Nyt `hinnastoTulos` (rivi noin 178)
+      antaa vuodenvaihde-WARNin vasta 1.1. alkaen, joten joulukuussa julkaistu hinnanmuutos ehtii voimaan ennen ensimmäistä
+      varoitusta. Mitattu 21.12.2026: kahden CONFIGS-kaupungin viralliset hinnastosivut kertovat uudet hinnat 1.1. ja 4.1.2027 alkaen,
+      kummallakaan ei ollut `fares.next`iä (lisätty samana päivänä, #230), ja ajo 49736093502 (16.12.) antoi molemmille PASS "hinnat tarkistettu 4.10.2026". Lisää
+      `hinnastoTulos`iin sääntö nykyisten 365 ja 180 vrk:n sääntöjen jälkeen: kun `tanaan` on 1.-31.12., `checked` on ennen saman
+      vuoden 1.12. eikä `voimaan` ole tänään tai myöhemmin -> WARN "vuodenvaihde lähestyy: tarkista, onko ensi vuoden hinnasto
+      julkaistu (tarkistettu X)". runCity lisää WARN-rivin loppuun `cfg.fares.url`in. Tammikuun sääntö ja muut ennallaan. Älä muuta
+      hintoja, `checked`-päiviä äläkä `fares.next`-lohkoja (ne ovat ylläpitäjän). Päivitä otsakekommentin kohta 5 (rivi noin 21).
+      Todennus: tests/kausivalidointi-hinnasto.test.js: ("4.10.2026", 15.12.2026) -> WARN "lähestyy"; ("4.10.2026", 30.11.2026) ->
+      PASS; ("16.12.2026", 22.12.2026) -> PASS; ("4.10.2026", 15.12.2026, "2027-01-04") -> PASS; ("4.10.2026", 15.12.2026,
+      "2026-06-01") -> WARN; nykyiset tapaukset vihreinä; mutaatio (joulukuun ehto pois) -> FAIL (ei committiin); `node --check
+      tests/kausivalidointi.js`. (tutkimuskierros 2026-12-21, lähde: 13 kaupungin viralliset hinnastosivut 21.12.2026 verrattuna
+      CONFIGSin `fares`-lohkoihin ja kausivalidoinnin ajo 49736093502)
+      Pisteet: arvo 2/3 · kiire 3/3 · työ S · myynti 1/3 · uutuus 0/2 = 8
+      Mittari: joulukuun ajossa WARN jokaiselle kaupungille, jonka hintoja ei ole tarkistettu 1.12. jälkeen eikä tulevaa hinnastoa ole
+      kirjattu (ti 29.12.2026, jos rivi on siihen mennessä masterissa, muuten joulukuun 2027 ensimmäinen ajo) · tarkistus 2026-12-30
+      (pisteet ja mittari: CoS 21.12.)
+      Oikea data: sääntö ajetaan nykyisillä CONFIGSilla (`extractConfigs`) päivällä 2026-12-22, ja tulos on PR:ssä. Kaupungit, joilla
+      on `fares.next`, saavat PASSin. 21.12.2026 luetut kaksi muuttuvaa hinnastoa ovat WARN-listalla, ellei niitä ole jo kirjattu.
 
 ## Tehdyt
 
