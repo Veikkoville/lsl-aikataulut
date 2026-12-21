@@ -112,6 +112,36 @@ ok("Lahti 18.1.2027: alennusryhmien vuorokausiliput 8/16/24, junabussi 5,50/89 j
     && ["5,50 €", "89 €", "4 €", "69 €"].every(n => lJalkeen.i18n.seasonNote[k].includes(n))
     && !/1[78]\.1\.2027/.test(lJalkeen.i18n.sourceNote[k]))
   && lJalkeen.checked === "20.12.2026" && lJalkeen.url === lsl.url && lJalkeen.i18n.where === lsl.i18n.where, lJalkeen.i18n.sourceNote);
+// --- Salo (Paikku) 1.1.2027: odotetut luvut hinnasto-PDF:stä (elinvoimajaosto 15.12.2026 § 163) ja salonpaikku.fi:n
+// taulukosta "Hinnasto 1.1.2027 alkaen", luettu 21.12.2026.
+const salo = extractConfigs().salo.fares;
+const sEnnen = faresInEffect(salo, "2026-12-31"), sJalkeen = faresInEffect(salo, "2027-01-01");
+ok("Salo 31.12.2026: nykyiset hinnat (3,15 / 1,65, lähimaksu 3,45, itsepalvelukassa 3,45 / 1,80) ja tieto muutoksesta",
+  sEnnen.single.cardApp.adult === "3,15" && sEnnen.single.cardApp.child === "1,65" && sEnnen.single.contactless === "3,45"
+  && sEnnen.single.salespoint.adult === "3,45" && sEnnen.single.salespoint.child === "1,80" && !("next" in sEnnen)
+  && kielet.every(k => sEnnen.i18n.sourceNote[k].includes("1.1.2027") && sEnnen.i18n.sourceNote[k].includes("1.2.2025")), sEnnen.single);
+ok("Salo 1.1.2027: arvo ja mobiili 3,25 / 1,70, lähimaksu 3,50, itsepalvelukassa ja käteinen 4,00 / 2,00",
+  JSON.stringify(sJalkeen.single) === JSON.stringify({ cardApp: { adult: "3,25", child: "1,70", reduced: "" }, contactless: "3,50",
+    salespoint: { adult: "4,00", child: "2,00", reduced: "" }, cash: { adult: "4,00", child: "2,00", reduced: "" } })
+  && sJalkeen.checked === "21.12.2026" && sJalkeen.url === salo.url && sJalkeen.i18n.transfer === salo.i18n.transfer
+  && kielet.every(k => sJalkeen.i18n.sourceNote[k].includes("1.1.2027") && !sJalkeen.i18n.sourceNote[k].includes("1.2.2025")), sJalkeen.single);
+// --- Mikkeli 4.1.2027: odotetut luvut kaupungin liitteestä (taulukot ARVOLIPPU, KERTALIPPU ja Lähimaksu), luettu 21.12.2026.
+// Rivi = aikuinen, lapsi, alennusryhmä, lähimaksu, päiväkatto, käteinen aikuinen, käteinen lapsi; rivit 1-7 vyöhykettä.
+const mikkeli = extractConfigs().mikkeli.fares;
+const mEnnen = faresInEffect(mikkeli, "2027-01-03"), mJalkeen = faresInEffect(mikkeli, "2027-01-04");
+const mRivit = f => JSON.stringify(f.zones.map(z => [z.single.cardApp.adult, z.single.cardApp.child, z.single.cardApp.reduced,
+  z.single.contactless, z.capDay, z.single.cash.adult, z.single.cash.child].join(" ")));
+ok("Mikkeli 3.1.2027: nykyiset hinnat ja tieto muutoksesta kolmella kielellä",
+  mRivit(mEnnen).startsWith('["2,51 1,26 1,75 2,51 7,50 3,70 1,90"') && !("next" in mEnnen) && mEnnen.checked === "4.10.2026"
+  && kielet.every(k => mEnnen.i18n.sourceNote[k].includes("4.1.2027")), mEnnen.zones[0]);
+ok("Mikkeli 4.1.2027: 1-7 vyöhykkeen hinnat ja lähimaksun päiväkatot liitteen mukaan",
+  mRivit(mJalkeen) === JSON.stringify(["2,60 1,30 1,80 2,60 7,70 3,80 1,90", "3,50 1,70 2,60 3,50 10,30 5,20 2,60",
+    "4,20 2,10 3,20 4,20 12,30 6,30 3,20", "5,30 2,70 4,00   8,10 4,00", "6,60 3,30 4,85   9,80 4,90",
+    "8,60 4,30 6,50   12,70 6,30", "10,50 5,20 7,80   15,50 7,70"]), mRivit(mJalkeen));
+ok("Mikkeli 4.1.2027: samat vyöhykeotsikot, tarkistuspäivä vaihtuu, muutosilmoitus poistuu ja muut tekstit säilyvät",
+  mJalkeen.zones.length === mikkeli.zones.length && mJalkeen.zones.every((z, i) => JSON.stringify(z.label) === JSON.stringify(mikkeli.zones[i].label))
+  && mJalkeen.checked === "21.12.2026" && mJalkeen.url === mikkeli.url && mJalkeen.i18n.caps === mikkeli.i18n.caps
+  && kielet.every(k => !mikkeli.next.noticeBefore[k] || !mJalkeen.i18n.sourceNote[k].includes(mikkeli.next.noticeBefore[k])), mJalkeen.i18n.sourceNote.fi);
 const lahti = { checked: "1.1.2026", single: { cardApp: { adult: "3,00" } }, i18n: { sourceNote: { fi: "a" } } };
 ok("ilman nextiä sama olio", faresInEffect(lahti, "2027-01-04") === lahti);
 ok("virheellinen next.from ei vaihda mitään", faresInEffect({ ...lahti, next: { from: "4.1.2027", checked: "x" } }, "2027-01-04").checked === "1.1.2026");
