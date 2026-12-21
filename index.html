@@ -3320,9 +3320,9 @@ const CONFIGS = {
       },
       season: [], day: [], capDay: "", capWeek: "", cardFee: "",
       i18n: {
-        flatBody: { fi: "Maksavan asiakkaan kanssa matkustavat 0–6-vuotiaat lapset matkustavat maksutta.",
-          sv: "Barn 0–6 år som reser med en betalande kund reser gratis.",
-          en: "Children aged 0–6 travelling with a paying customer travel free." },
+        flatBody: { fi: "Maksavan matkustajan seurassa yksi 0–6-vuotias lapsi matkustaa maksutta. Muista 0–6-vuotiaista maksetaan lapsen lippu.",
+          sv: "Ett barn i åldern 0–6 år reser gratis tillsammans med en betalande passagerare. För övriga barn i åldern 0–6 år betalas barnbiljett.",
+          en: "One child aged 0–6 travels free with a paying passenger. Other children aged 0–6 pay the child fare." },
         transfer: { fi: "Kaikissa lipuissa on 2 tunnin vaihtoaika.", sv: "Alla biljetter har 2 timmars bytestid.",
           en: "All tickets include a 2-hour transfer time." },
         colAdult: { fi: "Aikuinen (16 v tai yli)", sv: "Vuxen (16 år eller äldre)", en: "Adult (16 or over)" },
@@ -3340,6 +3340,30 @@ const CONFIGS = {
           en: "This page shows single-ticket prices (valid from 1.2.2025). They are compiled from salonpaikku.fi and checked on {date}. Season and day tickets: see the official price list. This is an unofficial service: please confirm current prices and terms in the official price list." },
         sourceLink: { fi: "Virallinen hinnasto (salonpaikku.fi)", sv: "Officiell prislista (salonpaikku.fi)",
           en: "Official price list (salonpaikku.fi)" },
+      },
+      // Hinnat 1.1.2027 alkaen (faresInEffect vaihtaa ne itse sinä päivänä). Lähde: https://salonpaikku.fi/liput-ja-hinnat/
+      // "Hinnasto 1.1.2027 alkaen" ja kaupungin hinnasto-PDF (elinvoimajaosto 15.12.2026 § 163), luettu 21.12.2026.
+      // Itsepalvelukassan lippu nousee samaan hintaan kuin käteinen, ja lapsen ikäraja on hinnastossa 7-15 v.
+      next: {
+        from: "2027-01-01",
+        checked: "21.12.2026",
+        noticeBefore: {
+          fi: "Paikun hinnat muuttuvat 1.1.2027, ja sivu vaihtuu silloin uusiin hintoihin.",
+          sv: "Paikkus priser ändras 1.1.2027, och sidan visar då de nya priserna.",
+          en: "Paikku fares change on 1.1.2027, and this page will then show the new fares." },
+        single: {
+          cardApp: { adult: "3,25", child: "1,70", reduced: "" },
+          contactless: "3,50",
+          salespoint: { adult: "4,00", child: "2,00", reduced: "" },
+          cash: { adult: "4,00", child: "2,00", reduced: "" },
+        },
+        i18n: {
+          colChild: { fi: "Lapsi (7–15 v)", sv: "Barn (7–15 år)", en: "Child (7–15)" },
+          sourceNote: {
+            fi: "Sivulla ovat kertalippujen hinnat (voimassa 1.1.2027 alkaen). Ne on koottu sivustolta salonpaikku.fi ja tarkistettu {date}. Kausi- ja vuorokausiliput: katso virallinen hinnasto. Tämä on epävirallinen palvelu: varmista ajantasaiset hinnat ja ehdot virallisesta hinnastosta.",
+            sv: "Sidan visar priserna för engångsbiljetter (gäller från 1.1.2027). De är sammanställda från salonpaikku.fi och kontrollerade {date}. Period- och dygnsbiljetter: se den officiella prislistan. Detta är en inofficiell tjänst: kontrollera aktuella priser och villkor i den officiella prislistan.",
+            en: "This page shows single-ticket prices (valid from 1.1.2027). They are compiled from salonpaikku.fi and checked on {date}. Season and day tickets: see the official price list. This is an unofficial service: please confirm current prices and terms in the official price list." },
+        },
       },
     },
     proxyUrl: "https://lsl-aikataulut-proxy.veikkoville.workers.dev/",
@@ -4113,6 +4137,54 @@ const CONFIGS = {
           en: "This page shows single-ticket prices. They are compiled from mikkeli.fi and checked on {date}. Season and day tickets: see the official price list. This is an unofficial service: please confirm current prices and terms in the official price list." },
         sourceLink: { fi: "Virallinen hinnasto (mikkeli.fi)", sv: "Officiell prislista (mikkeli.fi)",
           en: "Official price list (mikkeli.fi)" },
+      },
+      // Hinnat 4.1.2027 alkaen (faresInEffect vaihtaa ne itse sinä päivänä). Lähde: kaupungin liite
+      // https://mikkeli.fi/wp-content/uploads/2026/12/Liite-Joukkoliikenteen-Waltti-lippujen-asiakashinnat-4.1.2027-alkaen_korjattu.pdf,
+      // luettu 21.12.2026. Taulukot ovat liitteessä kuvina, joten luvut on luettu silmin. Lähimaksun taulukossa lukee
+      // "1.1.2027 alkaen", mutta liitteen otsikko ja kaupungin sivut sanovat 4.1.2027, joten kaikki vaihtuvat 4.1.
+      next: {
+        from: "2027-01-04",
+        checked: "21.12.2026",
+        noticeBefore: {
+          fi: "Mikkelin Waltti-lippujen hinnat muuttuvat 4.1.2027, ja sivu vaihtuu silloin uusiin hintoihin.",
+          sv: "Priserna på Walttibiljetter i S:t Michel ändras 4.1.2027, och sidan visar då de nya priserna.",
+          en: "Waltti fares in Mikkeli change on 4.1.2027, and this page will then show the new fares." },
+        zones: [
+          { label: { fi: "1 vyöhyke", sv: "1 zon", en: "1 zone" },
+            single: { cardApp: { adult: "2,60", child: "1,30", reduced: "1,80" }, contactless: "2,60",
+                      cash: { adult: "3,80", child: "1,90", reduced: "" } },
+            season: [], day: [], capDay: "7,70", capWeek: "" },
+          { label: { fi: "2 vyöhykettä", sv: "2 zoner", en: "2 zones" },
+            single: { cardApp: { adult: "3,50", child: "1,70", reduced: "2,60" }, contactless: "3,50",
+                      cash: { adult: "5,20", child: "2,60", reduced: "" } },
+            season: [], day: [], capDay: "10,30", capWeek: "" },
+          { label: { fi: "3 vyöhykettä", sv: "3 zoner", en: "3 zones" },
+            single: { cardApp: { adult: "4,20", child: "2,10", reduced: "3,20" }, contactless: "4,20",
+                      cash: { adult: "6,30", child: "3,20", reduced: "" } },
+            season: [], day: [], capDay: "12,30", capWeek: "" },
+          { label: { fi: "4 vyöhykettä", sv: "4 zoner", en: "4 zones" },
+            single: { cardApp: { adult: "5,30", child: "2,70", reduced: "4,00" }, contactless: "",
+                      cash: { adult: "8,10", child: "4,00", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "5 vyöhykettä", sv: "5 zoner", en: "5 zones" },
+            single: { cardApp: { adult: "6,60", child: "3,30", reduced: "4,85" }, contactless: "",
+                      cash: { adult: "9,80", child: "4,90", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "6 vyöhykettä", sv: "6 zoner", en: "6 zones" },
+            single: { cardApp: { adult: "8,60", child: "4,30", reduced: "6,50" }, contactless: "",
+                      cash: { adult: "12,70", child: "6,30", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+          { label: { fi: "7 vyöhykettä", sv: "7 zoner", en: "7 zones" },
+            single: { cardApp: { adult: "10,50", child: "5,20", reduced: "7,80" }, contactless: "",
+                      cash: { adult: "15,50", child: "7,70", reduced: "" } },
+            season: [], day: [], capDay: "", capWeek: "" },
+        ],
+        i18n: {
+          sourceNote: {
+            fi: "Sivulla ovat kertalippujen hinnat (voimassa 4.1.2027 alkaen). Ne on koottu sivustolta mikkeli.fi ja tarkistettu {date}. Kausi- ja vuorokausiliput: katso virallinen hinnasto. Tämä on epävirallinen palvelu: varmista ajantasaiset hinnat ja ehdot virallisesta hinnastosta.",
+            sv: "Sidan visar priserna för engångsbiljetter (gäller från 4.1.2027). De är sammanställda från mikkeli.fi och kontrollerade {date}. Period- och dygnsbiljetter: se den officiella prislistan. Detta är en inofficiell tjänst: kontrollera aktuella priser och villkor i den officiella prislistan.",
+            en: "This page shows single-ticket prices (valid from 4.1.2027). They are compiled from mikkeli.fi and checked on {date}. Season and day tickets: see the official price list. This is an unofficial service: please confirm current prices and terms in the official price list." },
+        },
       },
     },
     proxyUrl: "https://lsl-aikataulut-proxy.veikkoville.workers.dev/",
