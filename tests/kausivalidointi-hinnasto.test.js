@@ -21,6 +21,11 @@ tarkista("vuodenvaihteen muutos kirjattu (next.from tänä vuonna): PASS",
   hinnastoTulos("3.12.2026", pv(2027, 1, 5), "2027-01-04"), "PASS");
 tarkista("viime vuonna voimaan tullut next ei kuittaa uutta vuodenvaihdetta: WARN",
   hinnastoTulos("1.10.2027", pv(2028, 1, 5), "2027-01-04"), "WARN", "vuodenvaihde");
+tarkista("joulukuu, tarkistettu ennen 1.12.: WARN lähestyy", hinnastoTulos("4.10.2026", pv(2026, 12, 15)), "WARN", "lähestyy");
+tarkista("marraskuu: PASS", hinnastoTulos("4.10.2026", pv(2026, 11, 30)), "PASS");
+tarkista("joulukuu, tarkistettu 16.12.: PASS", hinnastoTulos("16.12.2026", pv(2026, 12, 22)), "PASS");
+tarkista("joulukuu, tuleva hinnasto kirjattu: PASS", hinnastoTulos("4.10.2026", pv(2026, 12, 15), "2027-01-04"), "PASS");
+tarkista("joulukuu, vanha next.from: WARN", hinnastoTulos("4.10.2026", pv(2026, 12, 15), "2026-06-01"), "WARN", "lähestyy");
 
 // --- Tuleva hinnasto (fares.next): tuotteen oma faresInEffect index.html:stä ja Kuopion 4.1.2027 hinnat ---
 // Odotetut luvut Vilkun uutisesta 2.12.2026 (vilkku.kuopio.fi/ajankohtaista/2026/vilkun-lippujen-hinnat-muuttuvat-412027).

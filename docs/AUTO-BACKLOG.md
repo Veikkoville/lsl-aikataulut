@@ -686,7 +686,7 @@ muuteta ennen kuin ihminen on vahvistanut muutoksen, ja [juristiportti]-kysymys 
       ennen kuin lista päättyy 6.5.2027 · tarkistus 2027-04-15 (pisteet ja mittari: CoS 14.12.)
       Oikea data: WARN-rivit verrataan kaupunkien virallisiin poikkeussivuihin kahdessa tapauksessa (tarkistamaton pyhä ja
       loppuva lista); 14.12.2026 vertailu on tämän rivin lähde.
-- [ ] tests/kausivalidointi.js: tarkistus 5 (hinnaston tarkistuspäivä) varoittaa jo joulukuussa. Nyt `hinnastoTulos` (rivi noin 178)
+- [x] (PR, 2026-12-22) tests/kausivalidointi.js: tarkistus 5 (hinnaston tarkistuspäivä) varoittaa jo joulukuussa. Nyt `hinnastoTulos` (rivi noin 178)
       antaa vuodenvaihde-WARNin vasta 1.1. alkaen, joten joulukuussa julkaistu hinnanmuutos ehtii voimaan ennen ensimmäistä
       varoitusta. Mitattu 21.12.2026: kahden CONFIGS-kaupungin viralliset hinnastosivut kertovat uudet hinnat 1.1. ja 4.1.2027 alkaen,
       kummallakaan ei ollut `fares.next`iä (lisätty samana päivänä, #230), ja ajo 49736093502 (16.12.) antoi molemmille PASS "hinnat tarkistettu 4.10.2026". Lisää

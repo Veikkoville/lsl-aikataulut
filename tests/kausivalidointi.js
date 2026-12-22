@@ -19,7 +19,7 @@
 //     osuttava ≥ 2 pysäkkiin joilla on linjoja (FAIL jos 0, WARN jos 1). Lisätty
 //     14.8.2026 kun #/laiturit laajeni Lahdesta 11 kaupunkiin.
 //  5) Hinnaston tarkistuspäivä (CONFIG.fares.checked, hinnastoTulos): WARN yli 180 vrk
-//     ja vuodenvaihteessa tarkistamattomana, FAIL yli 365 vrk. Ei verkkokutsuja. Tuleva
+//     ja vuodenvaihteessa tarkistamattomana (jo joulukuussa, ellei tuleva hinnasto ole kirjattu), FAIL yli 365 vrk. Ei verkkokutsuja. Tuleva
 //     hinnasto (fares.next) katsotaan tuotteen faresInEffect-funktiolla ajopäivän mukaan.
 //  6) Käsin tarkistetun poikkeuslistan tuoreus (CONFIG.exceptions, poikkeusTulos): WARN kun
 //     tarkistuspäivä ei jäsenny, lähellä oleva pyhä on tarkistamatta yli 60 vrk tai lista loppuu
@@ -192,6 +192,13 @@ function hinnastoTulos(checked, tanaan, voimaan) {
   const kirjattu = /^\d{4}-\d{2}-\d{2}$/.test(voimaan || "") && new Date(voimaan + "T00:00:00Z") >= vuosiAlku;
   if (t.getUTCMonth() < 3 && c < vuosiAlku && !kirjattu)
     return { level: "WARN", paivia, syy: `vuodenvaihde: hinnat tarkistamatta (tarkistettu ${s})` };
+  // Joulukuu: ensi vuoden hinnasto julkaistaan usein jo joulukuussa ja astuu voimaan heti vuodenvaihteessa, joten
+  // varoitus tulee jo ennen sitä, jos hinnat on tarkistettu ennen kuluvan vuoden 1.12. eikä voimaantulo ole tänään
+  // tai myöhemmin (fares.next.from >= tänään kuittaa).
+  const joulu = new Date(Date.UTC(t.getUTCFullYear(), 11, 1));
+  const tulossa = /^\d{4}-\d{2}-\d{2}$/.test(voimaan || "") && new Date(voimaan + "T00:00:00Z") >= t;
+  if (t.getUTCMonth() === 11 && c < joulu && !tulossa)
+    return { level: "WARN", paivia, syy: `vuodenvaihde lähestyy: tarkista, onko ensi vuoden hinnasto julkaistu (tarkistettu ${s})` };
   return { level: "PASS", paivia, syy: `hinnat tarkistettu ${s} (${paivia} vrk sitten)` };
 }
 // Käsin tarkistetun poikkeuslistan tuoreus (CONFIG.exceptions: {checked, days:[{from, to?, name}]}). Kun lista on,
@@ -267,7 +274,7 @@ async function runCity(key, cfg, feedsByRouter, baseline, dNear, dFar) {
     const ymd = `${nyt.getFullYear()}-${String(nyt.getMonth() + 1).padStart(2, "0")}-${String(nyt.getDate()).padStart(2, "0")}`;
     const f = cfg.fares.next ? extractFaresInEffect()(cfg.fares, ymd) : cfg.fares;
     const h = hinnastoTulos(f.checked, nyt, cfg.fares.next && cfg.fares.next.from);
-    log(h.level, key, "hinnasto", h.syy);
+    log(h.level, key, "hinnasto", h.level === "WARN" && /lähestyy/.test(h.syy) && cfg.fares.url ? `${h.syy} ${cfg.fares.url}` : h.syy);
   }
   // 6) käsin tarkistetun poikkeuslistan tuoreus (ei verkkokutsuja)
   if (cfg.exceptions && (cfg.exceptions.days || []).length) {
