@@ -1,0 +1,147 @@
+{
+  "versio": 1,
+  "paivitetty": "2026-12-26T22:23:37.014Z",
+  "vanhenee_tuntia": 12,
+  "palvelut": [
+    {
+      "id": "reittari",
+      "nimi": "Reittari",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Saatavuustarkistus ja Tuotanto-smoke",
+      "kuvaus": "Esittelysivu demo.reittari.fi vastasi. Viimeisin tuotanto-smoke 24.12.2026 klo 20.23 löysi vian, ja sen selvitys on kesken."
+    },
+    {
+      "id": "luvat-ja-kuulutukset",
+      "nimi": "Savikurki Luvat ja kuulutukset",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Saatavuustarkistus ja aineiston haun syke",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/luvat vastasi. Aineisto haettu viimeksi 26.12.2026 klo 12.50."
+    },
+    {
+      "id": "jatehuollon-asiointi",
+      "nimi": "Savikurki Jätehuollon asiointi",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Saatavuustarkistus",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/jatehuolto vastasi."
+    },
+    {
+      "id": "tyonantajatuet",
+      "nimi": "Savikurki Työnantajatuet",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Saatavuustarkistus ja datavahti",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/tyonantajatuet vastasi. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 26.12.2026 klo 02.23), ja korjaus on kesken."
+    },
+    {
+      "id": "kesatyosetelit",
+      "nimi": "Savikurki Kesätyösetelit",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Saatavuustarkistus ja datavahti",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/kesatyosetelit vastasi. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 26.12.2026 klo 02.23), ja korjaus on kesken."
+    },
+    {
+      "id": "avustukset",
+      "nimi": "Savikurki Avustukset",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Saatavuustarkistus",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/avustukset vastasi."
+    },
+    {
+      "id": "de-minimis-rekisteri",
+      "nimi": "Savikurki De minimis -rekisteri",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 26.12.2026 klo 11.23), ja korjaus on kesken."
+    },
+    {
+      "id": "tapahtumaluvat",
+      "nimi": "Savikurki Tapahtumaluvat",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 26.12.2026 klo 12.23), ja korjaus on kesken."
+    },
+    {
+      "id": "uimavesitiedotus",
+      "nimi": "Savikurki Uimavesitiedotus",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 26.12.2026 klo 14.23), ja korjaus on kesken."
+    },
+    {
+      "id": "kulttuurivierailut",
+      "nimi": "Savikurki Kulttuurivierailut",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 26.12.2026 klo 15.23), ja korjaus on kesken."
+    },
+    {
+      "id": "elinvoimapaketti",
+      "nimi": "Savikurki Elinvoimapaketti",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2026-12-26T22:23:37.014Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 26.12.2026 klo 16.23), ja korjaus on kesken."
+    }
+  ],
+  "tapahtumat": [
+    {
+      "aika": "2026-12-26T11:23:37.476Z",
+      "palvelu": "luvat-ja-kuulutukset",
+      "teksti": "Savikurki Luvat ja kuulutukset: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-26T03:23:39.280Z",
+      "palvelu": "luvat-ja-kuulutukset",
+      "teksti": "Savikurki Luvat ja kuulutukset: häiriö (aiemmin toimii). Esittelysivu demo.savikurki.fi/luvat vastasi. Aineistoa ei ole saatu haettua yli 36 tuntiin (viimeksi 24.12.2026 klo 16.59). Sivu näyttää viimeksi haetut tiedot."
+    },
+    {
+      "aika": "2026-12-24T19:23:36.742Z",
+      "palvelu": "reittari",
+      "teksti": "Reittari: häiriö (aiemmin toimii). Esittelysivu demo.reittari.fi vastasi. Viimeisin tuotanto-smoke 24.12.2026 klo 20.23 löysi vian, ja sen selvitys on kesken."
+    },
+    {
+      "aika": "2026-12-23T07:23:57.059Z",
+      "palvelu": "luvat-ja-kuulutukset",
+      "teksti": "Savikurki Luvat ja kuulutukset: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-22T10:23:35.056Z",
+      "palvelu": "tapahtumaluvat",
+      "teksti": "Savikurki Tapahtumaluvat: häiriö (aiemmin toimii). Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 22.12.2026 klo 12.23), ja korjaus on kesken."
+    },
+    {
+      "aika": "2026-12-22T09:23:35.310Z",
+      "palvelu": "de-minimis-rekisteri",
+      "teksti": "Savikurki De minimis -rekisteri: häiriö (aiemmin toimii). Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 22.12.2026 klo 11.23), ja korjaus on kesken."
+    },
+    {
+      "aika": "2026-12-22T00:23:39.475Z",
+      "palvelu": "tyonantajatuet",
+      "teksti": "Savikurki Työnantajatuet: häiriö (aiemmin toimii). Esittelysivu demo.savikurki.fi/tyonantajatuet vastasi. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 22.12.2026 klo 02.23), ja korjaus on kesken."
+    },
+    {
+      "aika": "2026-12-22T00:23:39.475Z",
+      "palvelu": "kesatyosetelit",
+      "teksti": "Savikurki Kesätyösetelit: häiriö (aiemmin toimii). Esittelysivu demo.savikurki.fi/kesatyosetelit vastasi. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 22.12.2026 klo 02.23), ja korjaus on kesken."
+    },
+    {
+      "aika": "2026-12-21T18:23:38.025Z",
+      "palvelu": "luvat-ja-kuulutukset",
+      "teksti": "Savikurki Luvat ja kuulutukset: häiriö (aiemmin toimii). Esittelysivu demo.savikurki.fi/luvat vastasi. Aineistoa ei ole saatu haettua yli 36 tuntiin (viimeksi 20.12.2026 klo 07.26). Sivu näyttää viimeksi haetut tiedot."
+    },
+    {
+      "aika": "2026-12-21T14:23:35.352Z",
+      "palvelu": "elinvoimapaketti",
+      "teksti": "Savikurki Elinvoimapaketti: häiriö (aiemmin toimii). Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti löysi demosta vian kahdessa peräkkäisessä ajossa (viimeksi 21.12.2026 klo 16.23), ja korjaus on kesken."
+    }
+  ]
+}
