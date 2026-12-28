@@ -107,7 +107,9 @@ let CITIES = [ // let eika const: SMOKE_CITIES suodattaa taman eraajossa
   { key: "salo",    name: "Salo" },
   { key: "kajaani", name: "Kajaani" },
   { key: "vaasa",   name: "Vaasa",   svTitle: "Reittari Vasa", deskPrint: true },
-  { key: "kotka",   name: "Kotka" },
+  // Kantasatama lähtölaituri 3 (300395): 34-41 lähtöä joka päivätyyppinä (mitattu 28.12.2026). Hakuesimerkin lähtöpysäkki
+  // Kauppatori Kirkkokatu K3 (155501) on ollut 9.12.2026 alkaen ilman lähtöjä (vuorot K3X:ltä), ja juliste jäi tyhjäksi (#233).
+  { key: "kotka",   name: "Kotka", posterStopId: "Kotka:300395" },
   { key: "raasepori", name: "Raasepori", svTitle: "Reittari Raseborg", deskPrint: true },
   { key: "kouvola", name: "Kouvola", posterStopId: "Kouvola:155786" },
   // Hallitustori 1T (310523): 34/14/11 lähtöä (Ma-Pe/La/Su). Entinen 310514 (Raatihuone I)
