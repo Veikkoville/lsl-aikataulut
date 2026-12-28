@@ -107,7 +107,9 @@ let CITIES = [ // let eika const: SMOKE_CITIES suodattaa taman eraajossa
   { key: "salo",    name: "Salo" },
   { key: "kajaani", name: "Kajaani" },
   { key: "vaasa",   name: "Vaasa",   svTitle: "Reittari Vasa", deskPrint: true },
-  { key: "kotka",   name: "Kotka" },
+  // Kantasatama lähtölaituri 3 (300395): 34-41 lähtöä joka päivätyyppinä (mitattu 28.12.2026). Hakuesimerkin lähtöpysäkki
+  // Kauppatori Kirkkokatu K3 (155501) on ollut 9.12.2026 alkaen ilman lähtöjä (vuorot K3X:ltä), ja juliste jäi tyhjäksi (#233).
+  { key: "kotka",   name: "Kotka", posterStopId: "Kotka:300395" },
   { key: "raasepori", name: "Raasepori", svTitle: "Reittari Raseborg", deskPrint: true },
   { key: "kouvola", name: "Kouvola", posterStopId: "Kouvola:155786" },
   // Hallitustori 1T (310523): 34/14/11 lähtöä (Ma-Pe/La/Su). Entinen 310514 (Raatihuone I)
@@ -260,19 +262,11 @@ async function asetteluTarkistus(page, cityKey, tuote, rootSel, tyyppi) {
     : pass(cityKey, `asettelu: ${tuote}`, `${r.n} taulukkoa, sarakkeet linjassa, minuutit allekkain, rivikorkeus tasainen, ei ylivuotoa`);
 }
 
-// Reittihaun hakuaika: seuraava arkipäivä klo 09.00 Suomen aikaa. Kiinnitetty aika
-// (jaetun linkin t=-parametri) tekee haun deterministiseksi: viikonloppu- ja yöajot
+// Reittihaun hakuaika: seuraava arkipäivä klo 09.00 Suomen aikaa, pyhät ohittaen (hakuaika.js). Kiinnitetty aika
+// (jaetun linkin t=-parametri) tekee haun deterministiseksi: viikonloppu-, pyhä- ja yöajot
 // eivät hälytä harvan liikenteen kaupungeista väärin. Selaimen aikavyöhyke
 // emuloidaan Helsinkiin, joten t tulkitaan samassa vyöhykkeessä.
-function searchTimeHelsinki() {
-  const helNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Helsinki" }));
-  const d = new Date(helNow);
-  d.setHours(9, 0, 0, 0);
-  if (d <= helNow) d.setDate(d.getDate() + 1);
-  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-  const p = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:00`;
-}
+const { searchTimeHelsinki } = require("./hakuaika.js");
 
 // "HH:MM–HH:MM" -listasta lähtöajat minuutteina; vuorokausiraja sallitaan
 // (seuraava aika saa hypätä taaksepäin enintään 12 h = tulkitaan seuraavaksi päiväksi).
@@ -833,7 +827,7 @@ function writeReport() {
         fail(city.key, "yhdistetyt suunnat", "käytäväpresettejä ei löytynyt");
       } else {
         // Käytävätarkistus ajetaan samalle arkipäivälle kuin muutkin tarkistukset
-        // (searchTimeHelsinki ohittaa viikonlopun). Ilman tätä kaytava kaytti "tanaan":
+        // (searchTimeHelsinki ohittaa viikonlopun ja pyhät). Ilman tätä kaytava kaytti "tanaan":
         // 29.8.2026 lauantaina Raaseporin presetista ajoi vain 201 (192T ja 201s eivat
         // lainkaan), jolloin taulukkoon tuli 1 suunta ja ajo punasi taysin aiheetta.
         await page.evaluate(pvm => {

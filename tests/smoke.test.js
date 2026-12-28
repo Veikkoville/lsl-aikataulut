@@ -1720,8 +1720,10 @@ async function a11yPerus(page) {
   page.on("request", v2Listener);
   await page.click('.dcard-tab[data-dcard="route"]');
   const v2Day = await page.evaluate(() => {
+    // Huominen, pyhät ohittaen: joulupäivänä ei aja yhtään bussia (24.12.2026 ajo, #233).
     const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
-    return { iso: isoOf(d), next: isoOf(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 2)),
+    while (isFiHoliday(isoOf(d))) d.setDate(d.getDate() + 1);
+    return { iso: isoOf(d), next: isoOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)),
       label: d.toLocaleDateString("fi-FI", { weekday: "short", day: "numeric", month: "numeric" }) };
   });
   // Kenttien input vaihtaa Nyt-tilan lähtöajaksi käynnistämättä hakua (napin klikkaus hakisi, ja
@@ -3556,12 +3558,15 @@ async function a11yPerus(page) {
       const tr = rows.find(r => r.children.length === 3);
       const gap = tr ? tr.children[1].getBoundingClientRect().top - tr.children[0].getBoundingClientRect().top : null;
       return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, rows: rows.length, gap,
-        text: document.documentElement.dataset.text };
+        text: document.documentElement.dataset.text, lahtoja: document.querySelectorAll("#depRows tr[data-trip]").length,
+        pyha: [0, 1].some(k => { const d = new Date(); d.setDate(d.getDate() + k); return isFiHoliday(isoOf(d)); }) };
     });
     await page.evaluate(() => { localStorage.removeItem("textSize"); window.applyTextSize?.(); });
     await page.setViewport({ width: 800, height: 600 });
     await sleep(200);
-    (narrow.text === "larger" && narrow.rows > 0 && narrow.sw <= narrow.iw && narrow.gap > 0)
+    // Pyhänä tai aattoiltana pysäkillä ei välttämättä ole lähtöjä (24.12.2026, #233): pinoutumista ei voi mitata. Muulloin tyhjä on FAIL.
+    if (narrow.pyha && !narrow.lahtoja && narrow.text === "larger" && narrow.sw <= narrow.iw) info("pysäkkisivu: kapea näyttö, rivin pinoutuminen ohitettu (pyhä, ei lähtöjä)");
+    else (narrow.text === "larger" && narrow.rows > 0 && narrow.sw <= narrow.iw && narrow.gap > 0)
       ? ok(`pysäkkisivu: 320 px + suurin tekstikoko ilman vaakavieritystä, rivi pinoutuu (scrollWidth ${narrow.sw})`)
       : fail("pysäkkisivu: kapea näyttö: " + JSON.stringify(narrow));
     // Pysäkkijuliste: kokoa tuntikaavio kaikista pysäkin linjoista
