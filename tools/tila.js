@@ -120,7 +120,7 @@ function luvatTila(p, sivu, syke, nyt) {
 }
 
 // ajo = datavahdin viimeisin valmis ajo { conclusion, run_started_at, edellinen }, { puuttuu: true } (ei vielä ajoja)
-// tai null (ei saatu luettua, esimerkiksi ilman lukutokenia). edellinen = sitä edeltävä valmis ajo { conclusion, run_started_at }
+// { kaynnistymatta: true } (yksikään luettu ajo ei käynnistynyt) tai null (ei saatu luettua, esimerkiksi ilman lukutokenia). edellinen = sitä edeltävä valmis ajo { conclusion, run_started_at }
 // tai null. sivu = julkisen sivun mittaus, jos palvelulla on url.
 // Ilman julkista sivua datavahti on ainoa mittaus: lukematon, puuttuva tai vanha ajo on ei_tietoa.
 // Häiriö vain, kun kaksi peräkkäistä ajoa on punaisia. Yksi punainen ajo vihreän jälkeen on toimii, ja kuvaus kertoo sen.
@@ -136,6 +136,7 @@ function datavahtiTila(p, sivu, ajo, nyt) {
   const mittaamaton = kuvaus => ({ tila: perus ? "toimii" : "ei_tietoa", kuvaus: alku + kuvaus });
   if (!ajo) return mittaamaton("Datavahdin tulosta ei saatu luettua.");
   if (ajo.puuttuu) return mittaamaton("Datavahti ei ole vielä ajanut.");
+  if (ajo.kaynnistymatta) return mittaamaton("Datavahdin viimeisimmät ajot eivät ole käynnistyneet, joten tuoretta tulosta ei ole.");
   const milloin = aika(ajo.run_started_at);
   const ika = (nyt.getTime() - new Date(ajo.run_started_at).getTime()) / 3600000;
   if (!(ika >= -1)) return mittaamaton("Datavahdin ajon aikaleima on virheellinen.");
@@ -251,15 +252,37 @@ function edellinenAjo(ajot) {
 // klo 12.34 puuttui siitä vielä 30 minuuttia myöhemmin, ja tilalle tuli vanha punainen. Siksi valmiit ajot poimitaan täällä.
 const valmiit = d => (d.workflow_runs || []).filter(a => a.status === "completed");
 
+// Ajo, jota GitHub ei käynnistänyt (28.12.2026: yksityisten repojen Actions-minuutit loppuivat), saa sekin tuloksen failure, mutta
+// sen töissä ei ole yhtään vaihetta. Se ei ole mitannut mitään, joten se ei ole vika eikä edeltävä ajo. Oikeasti ajettu punainen ajo
+// sisältää aina vähintään vaiheen "Set up job".
+async function kaynnistyi(ajo, repo, token) {
+  if (!punainen(ajo)) return true;
+  const d = await github("/actions/runs/" + ajo.id + "/jobs?per_page=100", repo, token);
+  return (d.jobs || []).some(j => (j.steps || []).length > 0);
+}
+
+// Käynnistyneet ajot uusimmasta alkaen. Haku loppuu, kun uusin ja sitä edeltävä ajo ovat selvillä.
+async function kaynnistyneet(ajot, repo, token) {
+  const tulos = [];
+  for (const a of ajot) {
+    if (!(await kaynnistyi(a, repo, token))) continue;
+    tulos.push(a);
+    if (tulos.length > 1 && edellinenAjo(tulos)) break;
+  }
+  return tulos;
+}
+
 // Datavahdin viimeisimmät valmiit ajot masterissa. Yksityinen repo vastaa 404, jos token ei näe sitä: silloin null.
 async function haeDatavahti(repo) {
   const token = (process.env.DATAVAHTI_TOKEN || "").trim() || process.env.GH_TOKEN;
   try {
     const d = await github("/actions/workflows/datavahti.yml/runs?branch=master&per_page=20&exclude_pull_requests=true", repo, token);
-    const ajot = valmiit(d);
+    const kaikki = valmiit(d);
+    if (!kaikki.length) return { puuttuu: true };
+    const ajot = await kaynnistyneet(kaikki, repo, token);
     return ajot.length
       ? { conclusion: ajot[0].conclusion, run_started_at: ajot[0].run_started_at, edellinen: edellinenAjo(ajot) }
-      : { puuttuu: true };
+      : { kaynnistymatta: true };
   } catch (e) {
     console.error("datavahti: " + e.message + (/HTTP 404/.test(e.message) ? " (token ei näe repoa: TILA_LUKU_TOKEN puuttuu tai ei kata sitä)" : ""));
     return null;

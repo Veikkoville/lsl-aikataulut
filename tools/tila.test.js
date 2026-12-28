@@ -179,7 +179,11 @@ test("datavahti: julkaistun demon sivu on perusehto", () => {
 test("datavahti: GitHubin vastaus luetaan oikein (404 = ei näkyvyyttä, tyhjä = ei ajoja)", async () => {
   const alkup = global.fetch;
   const kutsut = [];
-  const vastaa = (status, body) => async (url, valinnat) => { kutsut.push({ url, auth: valinnat.headers.authorization }); return new Response(JSON.stringify(body), { status }); };
+  const vastaa = (status, body) => async (url, valinnat) => {
+    if (/\/jobs\?/.test(url)) return new Response(JSON.stringify({ jobs: [{ steps: [{ name: "Set up job" }] }] }), { status: 200 });
+    kutsut.push({ url, auth: valinnat.headers.authorization });
+    return new Response(JSON.stringify(body), { status });
+  };
   const ymp = { DATAVAHTI_TOKEN: process.env.DATAVAHTI_TOKEN, GH_TOKEN: process.env.GH_TOKEN };
   try {
     process.env.GH_TOKEN = "oma";
@@ -222,6 +226,38 @@ test("datavahti: GitHubin vastaus luetaan oikein (404 = ei näkyvyyttä, tyhjä 
   } finally {
     global.fetch = alkup;
     for (const [k, v] of Object.entries(ymp)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+});
+
+test("datavahti: ajo, jota GitHub ei käynnistänyt (0 vaihetta), ei ole vika eikä edeltävä ajo (28.12.2026)", async () => {
+  const alkup = global.fetch;
+  const a = (id, conclusion, iso) => ({ id, status: "completed", conclusion, run_started_at: iso });
+  // vaiheet: ajon id -> vaiheiden määrä
+  const github = (ajot, vaiheet) => async url => {
+    const m = /\/actions\/runs\/(\d+)\/jobs/.exec(url);
+    const body = m ? { jobs: [{ steps: Array.from({ length: vaiheet[m[1]] }, () => ({ name: "x" })) }] } : { workflow_runs: ajot };
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const PUN = [a(3, "failure", "2026-10-06T00:23:00Z"), a(2, "failure", "2026-10-05T00:23:00Z")];
+  try {
+    // Kaikki käynnistymättä: ei koskaan häiriö. Ilman julkista sivua ei_tietoa.
+    global.fetch = github(PUN, { 3: 0, 2: 0 });
+    const ei = await haeDatavahti("Veikkoville/uimavesi");
+    assert.deepStrictEqual(ei, { kaynnistymatta: true });
+    assert.strictEqual(datavahtiTila(DM, null, ei, NYT).tila, "ei_tietoa");
+    assert.match(datavahtiTila(DM, null, ei, NYT).kuvaus, /eivät ole käynnistyneet/);
+    assert.strictEqual(datavahtiTila(DATAVAHDIT.find(p => p.url), OK, ei, NYT).tila, "toimii");
+    // Kaksi oikeasti ajettua punaista on yhä häiriö.
+    global.fetch = github(PUN, { 3: 9, 2: 9 });
+    assert.strictEqual(datavahtiTila(DM, null, await haeDatavahti("Veikkoville/uimavesi"), NYT).tila, "hairio");
+    // Käynnistymätön uusin ohitetaan: viimeisin mitattu tulos on sitä edeltävä vihreä.
+    global.fetch = github([PUN[0], a(1, "success", "2026-10-05T00:23:00Z")], { 3: 0 });
+    assert.deepStrictEqual(await haeDatavahti("Veikkoville/uimavesi"), { conclusion: "success", run_started_at: "2026-10-05T00:23:00Z", edellinen: null });
+    // Käynnistymätön välissä ei tee yhdestä oikeasta punaisesta häiriötä.
+    global.fetch = github([...PUN, a(1, "success", "2026-10-04T06:23:00Z")], { 3: 9, 2: 0 });
+    assert.strictEqual(datavahtiTila(DM, null, await haeDatavahti("Veikkoville/uimavesi"), NYT).tila, "toimii");
+  } finally {
+    global.fetch = alkup;
   }
 });
 
