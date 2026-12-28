@@ -260,19 +260,11 @@ async function asetteluTarkistus(page, cityKey, tuote, rootSel, tyyppi) {
     : pass(cityKey, `asettelu: ${tuote}`, `${r.n} taulukkoa, sarakkeet linjassa, minuutit allekkain, rivikorkeus tasainen, ei ylivuotoa`);
 }
 
-// Reittihaun hakuaika: seuraava arkipäivä klo 09.00 Suomen aikaa. Kiinnitetty aika
-// (jaetun linkin t=-parametri) tekee haun deterministiseksi: viikonloppu- ja yöajot
+// Reittihaun hakuaika: seuraava arkipäivä klo 09.00 Suomen aikaa, pyhät ohittaen (hakuaika.js). Kiinnitetty aika
+// (jaetun linkin t=-parametri) tekee haun deterministiseksi: viikonloppu-, pyhä- ja yöajot
 // eivät hälytä harvan liikenteen kaupungeista väärin. Selaimen aikavyöhyke
 // emuloidaan Helsinkiin, joten t tulkitaan samassa vyöhykkeessä.
-function searchTimeHelsinki() {
-  const helNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Helsinki" }));
-  const d = new Date(helNow);
-  d.setHours(9, 0, 0, 0);
-  if (d <= helNow) d.setDate(d.getDate() + 1);
-  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-  const p = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:00`;
-}
+const { searchTimeHelsinki } = require("./hakuaika.js");
 
 // "HH:MM–HH:MM" -listasta lähtöajat minuutteina; vuorokausiraja sallitaan
 // (seuraava aika saa hypätä taaksepäin enintään 12 h = tulkitaan seuraavaksi päiväksi).
@@ -833,7 +825,7 @@ function writeReport() {
         fail(city.key, "yhdistetyt suunnat", "käytäväpresettejä ei löytynyt");
       } else {
         // Käytävätarkistus ajetaan samalle arkipäivälle kuin muutkin tarkistukset
-        // (searchTimeHelsinki ohittaa viikonlopun). Ilman tätä kaytava kaytti "tanaan":
+        // (searchTimeHelsinki ohittaa viikonlopun ja pyhät). Ilman tätä kaytava kaytti "tanaan":
         // 29.8.2026 lauantaina Raaseporin presetista ajoi vain 201 (192T ja 201s eivat
         // lainkaan), jolloin taulukkoon tuli 1 suunta ja ajo punasi taysin aiheetta.
         await page.evaluate(pvm => {
