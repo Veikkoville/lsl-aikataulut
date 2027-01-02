@@ -1,0 +1,147 @@
+{
+  "versio": 1,
+  "paivitetty": "2027-01-02T19:23:31.857Z",
+  "vanhenee_tuntia": 12,
+  "palvelut": [
+    {
+      "id": "reittari",
+      "nimi": "Reittari",
+      "tila": "hairio",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Saatavuustarkistus ja Tuotanto-smoke",
+      "kuvaus": "Esittelysivu demo.reittari.fi vastasi. Viimeisin tuotanto-smoke 31.12.2026 klo 20.23 löysi vian, ja sen selvitys on kesken."
+    },
+    {
+      "id": "luvat-ja-kuulutukset",
+      "nimi": "Savikurki Luvat ja kuulutukset",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Saatavuustarkistus ja aineiston haun syke",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/luvat vastasi. Aineisto haettu viimeksi 2.1.2027 klo 13.25."
+    },
+    {
+      "id": "jatehuollon-asiointi",
+      "nimi": "Savikurki Jätehuollon asiointi",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Saatavuustarkistus",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/jatehuolto vastasi."
+    },
+    {
+      "id": "tyonantajatuet",
+      "nimi": "Savikurki Työnantajatuet",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Saatavuustarkistus ja datavahti",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/tyonantajatuet vastasi. Datavahti 2.1.2027 klo 02.23: demo toimi."
+    },
+    {
+      "id": "kesatyosetelit",
+      "nimi": "Savikurki Kesätyösetelit",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Saatavuustarkistus ja datavahti",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/kesatyosetelit vastasi. Datavahti 2.1.2027 klo 02.23: demo toimi."
+    },
+    {
+      "id": "avustukset",
+      "nimi": "Savikurki Avustukset",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Saatavuustarkistus",
+      "kuvaus": "Esittelysivu demo.savikurki.fi/avustukset vastasi."
+    },
+    {
+      "id": "de-minimis-rekisteri",
+      "nimi": "Savikurki De minimis -rekisteri",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 2.1.2027 klo 11.23: demo toimi."
+    },
+    {
+      "id": "tapahtumaluvat",
+      "nimi": "Savikurki Tapahtumaluvat",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 2.1.2027 klo 12.23: demo toimi."
+    },
+    {
+      "id": "uimavesitiedotus",
+      "nimi": "Savikurki Uimavesitiedotus",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 2.1.2027 klo 14.23: demo toimi."
+    },
+    {
+      "id": "kulttuurivierailut",
+      "nimi": "Savikurki Kulttuurivierailut",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 2.1.2027 klo 15.23: demo toimi."
+    },
+    {
+      "id": "elinvoimapaketti",
+      "nimi": "Savikurki Elinvoimapaketti",
+      "tila": "toimii",
+      "viimeisin_tarkistus": "2027-01-02T19:23:31.857Z",
+      "lahde": "Datavahti",
+      "kuvaus": "Demo esitellään pyynnöstä, joten julkista sivua ei ole. Datavahti 2.1.2027 klo 16.23: demo toimi."
+    }
+  ],
+  "tapahtumat": [
+    {
+      "aika": "2027-01-01T15:23:31.232Z",
+      "palvelu": "elinvoimapaketti",
+      "teksti": "Savikurki Elinvoimapaketti: toimii (aiemmin ei tietoa)."
+    },
+    {
+      "aika": "2027-01-01T14:23:32.746Z",
+      "palvelu": "kulttuurivierailut",
+      "teksti": "Savikurki Kulttuurivierailut: toimii (aiemmin ei tietoa)."
+    },
+    {
+      "aika": "2027-01-01T13:23:31.827Z",
+      "palvelu": "uimavesitiedotus",
+      "teksti": "Savikurki Uimavesitiedotus: toimii (aiemmin ei tietoa)."
+    },
+    {
+      "aika": "2027-01-01T11:23:50.762Z",
+      "palvelu": "tapahtumaluvat",
+      "teksti": "Savikurki Tapahtumaluvat: toimii (aiemmin ei tietoa)."
+    },
+    {
+      "aika": "2027-01-01T10:23:32.256Z",
+      "palvelu": "de-minimis-rekisteri",
+      "teksti": "Savikurki De minimis -rekisteri: toimii (aiemmin ei tietoa)."
+    },
+    {
+      "aika": "2026-12-31T19:23:32.434Z",
+      "palvelu": "reittari",
+      "teksti": "Reittari: häiriö (aiemmin toimii). Esittelysivu demo.reittari.fi vastasi. Viimeisin tuotanto-smoke 31.12.2026 klo 20.23 löysi vian, ja sen selvitys on kesken."
+    },
+    {
+      "aika": "2026-12-28T11:59:40.412Z",
+      "palvelu": "tyonantajatuet",
+      "teksti": "Savikurki Työnantajatuet: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-28T11:59:40.412Z",
+      "palvelu": "kesatyosetelit",
+      "teksti": "Savikurki Kesätyösetelit: toimii (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-28T11:59:40.412Z",
+      "palvelu": "de-minimis-rekisteri",
+      "teksti": "Savikurki De minimis -rekisteri: ei tietoa (aiemmin häiriö)."
+    },
+    {
+      "aika": "2026-12-28T11:59:40.412Z",
+      "palvelu": "tapahtumaluvat",
+      "teksti": "Savikurki Tapahtumaluvat: ei tietoa (aiemmin häiriö)."
+    }
+  ]
+}
