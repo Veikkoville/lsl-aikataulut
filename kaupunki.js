@@ -1,3 +1,4 @@
+/*! (c) 2026-2027 Savikurki Digital Oy (3652360-4). Kaikki oikeudet pidätetään. Ehdot: LICENSE */
 /* Reittari: Kaupungin näkymä (#/kaupunki, 27.9.2026).
    Henkilöstön tilannekuva pysäkkijulisteista muutosvahdin viikkoajosta (docs/muutosvahti/<city>.json)
    Savikurki-ytimellä (vendor/savikurki-ydin/ydin.js). index.html lataa tämän tiedoston vasta tällä
