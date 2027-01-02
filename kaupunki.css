@@ -1,3 +1,4 @@
+/*! (c) 2026-2027 Savikurki Digital Oy (3652360-4). Kaikki oikeudet pidätetään. Ehdot: LICENSE */
 /* Reittari: Kaupungin näkymä (#/kaupunki). Ladataan vain tällä reitillä yhdessä ytimen ydin.css:n
    kanssa, ja kaupunki.js kytkee molemmat pois, kun reitiltä poistutaan. Säännöt koskevat vain
    #knYdin- ja #knTuloste-elementtejä ja uusia kn-luokkia. */

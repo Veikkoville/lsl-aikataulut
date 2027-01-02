@@ -1,13 +1,13 @@
 ﻿worker/.wrangler/
 
-# Paikallinen Claude Code -konteksti — EI julkiseen repoon (viittaa yksityisiin strategiadokkareihin)
+# Paikalliset työtiedostot, ei julkiseen repoon
 CLAUDE.md
 
 # Väliaikaiset tuloste-preview-artefaktit (puppeteer-generoidut, ei repoon)
 preview-*.pdf
 _preview_*.pdf
 
-# Claude Design -mockupit (työartefaktit, ei julkiseen repoon)
+# Ilmeluonnokset (työartefaktit, ei julkiseen repoon)
 *.dc.html
 
 # Redesign-inventaario (sisäinen kartoitusdokumentti, ei julkiseen repoon)
@@ -21,3 +21,4 @@ datavahti-loki.txt
 
 # Etusivun esimerkkikuvien valivaihe (tools/hero-kuvat.js), vain webp-kuvat repoon
 tools/.hero-pdf/
+.claude/

@@ -1,3 +1,4 @@
+/*! (c) 2026-2027 Savikurki Digital Oy (3652360-4). Kaikki oikeudet pidätetään. Ehdot: LICENSE */
 // Kevyt network-first service worker: sivu toimii asennettuna sovelluksena
 // ja avautuu myös heikolla yhteydellä viimeksi haetusta versiosta.
 // API- ja karttapyynnöt (eri origin) menevät aina suoraan verkkoon.
